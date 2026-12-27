@@ -39,6 +39,7 @@ const koto = (f, g = 0.12, delay = 0) => { tone(f, 1.1, g, 'triangle', f * 0.995
 export const clash = p => { hiss(2600 + Math.random() * 2000, 6, 0.09, Math.min(0.9, 0.15 + p * 0.09)); tone(900 + Math.random() * 500, 0.16, 0.08, 'square', 300); if (p > 6) taiko(0.7); };
 export const whoosh = () => hiss(900, 0.8, 0.18, 0.35);
 export const hop = () => tone(260, 0.18, 0.15, 'triangle', 620);
+export const tick = b => tone(420 + b * 14, 0.07, 0.12, 'triangle', 640 + b * 16);
 export const special = () => { [587, 784, 880, 1175].forEach((f, i) => koto(f, 0.18, i * 0.05)); hiss(1200, 0.7, 0.4, 0.3); };
 export const warn = () => { tone(150, 1.6, 0.18, 'sawtooth', 190); tone(159, 1.6, 0.18, 'sawtooth', 200); };
 export const out_ = () => { tone(700, 0.7, 0.25, 'sine', 120); taiko(1); };
