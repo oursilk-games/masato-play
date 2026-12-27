@@ -2,6 +2,8 @@
 export const HALF = 4.5;          // half width of the box
 export const ESCAPE_SPEED = 23;  // hitting a wall faster than this = ring out
 export const BOOST_MAX = 50;     // percent
+export const BEAN_POWER = 0.7;   // a small bean hits this hard, next to the full one
+export const BEAN_FLIGHT = 1.6;  // and is thrown this much further
 export const FADE_EVERY = 0.3;   // no tap for this long: boost drops 1%
 export const SUDDEN_DEATH = 32;   // seconds
 
@@ -84,7 +86,7 @@ export function useSpecial(m, f) {
       m.fighters.push({
         ...f, id: m.fighters.length, clone: true, isPlayer: false,
         r: 0.46, mass: 0.75, vx: Math.cos(a) * 6, vz: Math.sin(a) * 6,
-        spin: 100, drain: 0, seek: 5, life: 5,
+        spin: 100, drain: 0, seek: 5, life: 8,
       });
     }
   } else if (f.kind === 'kamaboko') {
@@ -112,9 +114,12 @@ function collide(m, a, b) {
   if (closing <= 0) return;
   // Spinning bodies kick each other harder than plain billiard balls.
   const kick = closing * 1.5 + 5.8 + (a.spin + b.spin) / 60;
-  const total = a.mass + b.mass;
   const push = (f, other, sign) => {
-    let k = kick * other.mass / total * (1 + other.boost / 100 * 0.6);
+    // a small bean shoves like its parent would, scaled down
+    const weight = other.clone ? m.fighters[other.owner].mass : other.mass;
+    let k = kick * weight / (f.mass + weight) * (1 + other.boost / 100 * 0.6);
+    if (other.clone) k *= BEAN_POWER;
+    if (f.clone) k = kick * other.mass / (m.fighters[f.owner].mass + other.mass) * BEAN_FLIGHT;
     if (f.big > 0) k *= 0.65;            // too big to be thrown far
     if (other.big > 0) k *= 1.2;
     if (other.guard > 0) k *= 2.0;
@@ -122,7 +127,7 @@ function collide(m, a, b) {
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
     f.vx += sign * nx * k - sign * nz * 0.7;
     f.vz += sign * nz * k + sign * nx * 0.7;
-    f.gauge = Math.min(100, f.gauge + 9);
+    if (!other.clone) f.gauge = Math.min(100, f.gauge + 9);  // small beans give rivals nothing
     // knocked into the air: the harder the hit, the higher the flight
     if (f.y <= 0.05) f.vy = Math.min(9, 2 + k * 0.42);
   };
