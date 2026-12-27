@@ -512,6 +512,7 @@ function makeIseEbi() {
     g.visible = !!b && b.state !== 'wait' && b.state !== 'gone';
     if (!g.visible) return;
     g.position.set(b.x, 0, b.z);
+    const winding = b.state === 'rampage' && b.phase === 'wind', acting = b.state === 'rampage' && b.phase === 'act';
     const warn = b.state === 'warn', leave = b.state === 'leave', roar = b.state === 'roar', down = b.state === 'down';
     ring.visible = !leave && !down; ring.material.opacity = warn ? 0.55 + 0.45 * Math.sin(time * 18) : 0.45;
     body.visible = !warn || b.t < 1.3;
@@ -525,6 +526,20 @@ function makeIseEbi() {
     body.scale.setScalar(roar ? 1 + rear * 0.3 : down ? Math.max(0.05, Math.min(1, b.t / 0.8)) : 1);
     const flip = down ? Math.min(1, (2.2 - b.t) / 0.5) : 0;
     body.rotation.z = flip * Math.PI; if (down) body.position.y = flip * 1.7 + Math.sin(flip * Math.PI) * 2;
+    // the four moves: crouch and tremble before each, so it can be read and dodged
+    ring.position.set(0, 0.07, 0); ring.scale.setScalar(1);
+    if (winding) {
+      body.position.x = Math.sin(time * 45) * 0.09;
+      if (b.move === 'press') { ring.position.set(b.tx - b.x, 0.07, b.tz - b.z); ring.scale.setScalar(1.55); ring.material.opacity = 0.9; }
+      if (b.move === 'spin') { ring.scale.setScalar(1.65 + Math.sin(time * 14) * 0.06); ring.material.opacity = 0.9; }
+      if (b.move === 'dash') { body.rotation.y = Math.atan2(b.tx - b.x, b.tz - b.z); body.rotation.x = 0.18; }
+      if (b.move === 'bubble') { body.rotation.x = -0.35; body.position.y += 0.4; }
+    }
+    if (acting) {
+      if (b.move === 'press') { body.position.y += b.y; ring.position.set(b.tx - b.x, 0.07, b.tz - b.z); ring.scale.setScalar(1.55); ring.material.opacity = 0.9; }
+      if (b.move === 'spin') { body.rotation.y = time * 22; ring.scale.setScalar(1.65); }
+      if (b.move === 'bubble') { body.rotation.x = -0.35; body.position.y += 0.4; }
+    }
     feelers.forEach((f, i) => f.rotation.set(Math.sin(time * (roar ? 30 : 6) + i) * (roar ? 0.35 : 0.18), Math.sin(time * 4 + i * 2) * 0.25, 0));
     legs.forEach((l, i) => l.rotation.x = Math.sin(time * (down ? 30 : 16) + i * 1.7) * 0.35);
   }

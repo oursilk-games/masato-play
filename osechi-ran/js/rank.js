@@ -12,8 +12,9 @@ export function record(won, how, round = 1, bonus = 0) {
   const before = points();
   // losing is gentle up to the middle rank, so beginners keep climbing
   const loss = rankOf(before) <= 3 ? -5 : how === 'online' ? -15 : -10;
-  const change = won ? (how === 'online' ? 40 : 20 + Math.min(20, (round - 1) * 5)) : loss;
-  const after = Math.max(0, before + change + bonus);
+  // beating the lobster pays its own flat prize instead
+  const change = bonus || (won ? (how === 'online' ? 40 : 20 + Math.min(20, (round - 1) * 5)) : loss);
+  const after = Math.max(0, before + change);
   try { localStorage.setItem('osechi-points', after); } catch { /* private mode */ }
   return { before, after, bonus, change: after - before, up: rankOf(after) - rankOf(before) };
 }

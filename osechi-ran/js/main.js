@@ -170,9 +170,16 @@ function handle(e) {
     caption('<b>全員で倒せ！</b>ぶつかる・連打・必殺技で削れ', 2.6); A.taiko(1); pop('協力戦');
   } else if (e.type === 'boss-down') {
     A.boom(); A.win(); freeze = 0.25; slow = 1; focus = { x: e.x, z: e.z }; world.shake(1.8); flash(); pop('討伐成功！');
-    caption('<b>伊勢海老、討伐！</b>ここからは、また敵同士。', 2.6);
+    caption('<b>伊勢海老、討伐！</b>全員の勝ち。', 2.6);
     for (const [c, n] of [['#ffd21f', 150], ['#ff4a2a', 90], ['#ffffff', 90]]) world.burst(e.x, 1, e.z, n, 13, c);
     world.fx('pillar', e.x, e.z, '#ffd27a', 2.6); world.fx('ring', e.x, e.z, '#ffd21f', 3.6);
+  } else if (e.type === 'boss-move') {
+    A.warn(); pop(S.BOSS_MOVES[e.move] + '！');
+  } else if (e.type === 'boss-bubble') {
+    A.whoosh(); world.fx('ring', e.x, e.z, '#bfefff', 1.4); world.burst(e.x, 0.8, e.z, 30, 6, '#dff6ff');
+  } else if (e.type === 'boss-press') {
+    A.boom(); freeze = 0.1; world.shake(1.4);
+    world.fx('ring', e.x, e.z, '#ff3b1f', 3); world.burst(e.x, 0.3, e.z, 80, 10, '#ffb347');
   } else if (e.type === 'boss-hit') {
     A.clash(9); freeze = 0.05; world.shake(0.8); pop('ドン！');
     world.fx('ring', e.x, e.z, '#ff8a3a', 1.2); world.burst(e.x, 0.6, e.z, 40, 8, '#ffd9a0');
@@ -203,7 +210,8 @@ function handle(e) {
 
 function showResult() {
   phase = 'result'; show('result');
-  const won = match.winner === me();
+  const beaten = match.boss.beaten;
+  const won = beaten || match.winner === me();
   const mine = S.KINDS[me().kind].name;
   if (match.online) {
     won ? A.win() : A.lose();
@@ -213,7 +221,7 @@ function showResult() {
     $('again').textContent = roomMode === 'random' ? '次の相手を探す' : '同じ部屋でもう一番';
   } else if (won) {
     A.win();
-    if (!match.test && round > store.get()) store.set(round);
+    if (!match.test && !beaten && round > store.get()) store.set(round);
     $('verdict').textContent = `${round}連勝`;
     $('story').textContent = `${mine}、今年の主役。\n${round >= 3 ? '親戚一同が、こちらを見ている。' : 'だが、お重はまだ荒れている。'}`;
     $('again').textContent = '次の番へ';
@@ -228,6 +236,10 @@ function showResult() {
   resultText = match.online ? `おせちバトルロワイヤル：ネット対戦で${mine}が${won ? '勝った' : '散った'}。` : `おせちバトルロワイヤル：${mine}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   $('copy').textContent = '結果をコピー';
+  if (beaten) {
+    $('verdict').textContent = '討伐';
+    $('story').textContent = `伊勢海老を討ち取った。\n今年のお重は、全員の勝ち。`;
+  }
   match.won = won;
   // a loser's dish is served up, close and appetising
   $('result').classList.toggle('served', !won);
@@ -235,12 +247,13 @@ function showResult() {
   if (!won && match.online) $('story').textContent = `${mine}は、お皿へ。`;
   $('alarm').hidden = $('raid').hidden = true;
   // friends' rooms don't move the rank, or two friends could trade wins up the ladder
-  const ranked = !match.test && (!match.online || roomMode === 'random');
+  // beating the lobster is a team effort, so everyone is paid for it, friends' rooms too
+  const ranked = !match.test && (beaten || !match.online || roomMode === 'random');
   const box = $('rank');
   if (!ranked) { box.innerHTML = match.test ? 'テストの試合は、ランクが変わりません' : '友達との対戦は、ランクが変わりません'; return; }
   const humans = match.fighters.filter(f => f.human && !f.clone).length;
-  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', round, match.boss.beaten ? 100 : 0);
-  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">${r.change >= 0 ? '+' : ''}${r.change}点${r.bonus ? '（伊勢海老討伐 +100）' : ''}</span>${R.card(r.after)}`;
+  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', round, beaten ? 100 : 0);
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">${r.change >= 0 ? '+' : ''}${r.change}点${r.bonus ? '（伊勢海老討伐）' : ''}</span>${R.card(r.after)}`;
   resultText += `ランク「${R.rankName(r.after)}」`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   if (r.up > 0) { pop('昇格！'); A.win(); }
@@ -433,7 +446,7 @@ function snapshot() {
     f: match.fighters.map(f => [f.kind, f.owner, +f.clone, +f.alive, +f.human, ...FIELDS.map(k => round2(f[k]))]),
     shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
     bolts: match.bolts.map(b => ({ x: round2(b.x), z: round2(b.z) })),
-    raided: round2(match.raided), boss: { hp: Math.ceil(match.boss.hp), beaten: match.boss.beaten, state: match.boss.state, t: round2(match.boss.t), x: round2(match.boss.x), z: round2(match.boss.z), vx: round2(match.boss.vx), vz: round2(match.boss.vz) },
+    raided: round2(match.raided), boss: { y: round2(match.boss.y), phase: match.boss.phase, move: match.boss.move, mt: round2(match.boss.mt), tx: round2(match.boss.tx), tz: round2(match.boss.tz), hp: Math.ceil(match.boss.hp), beaten: match.boss.beaten, state: match.boss.state, t: round2(match.boss.t), x: round2(match.boss.x), z: round2(match.boss.z), vx: round2(match.boss.vx), vz: round2(match.boss.vz) },
     hashi: match.hashi.map(h => ({ state: h.state, t: round2(h.t), x: round2(h.x), z: round2(h.z), caught: h.caught ? h.caught.id : -1 })),
   };
 }
