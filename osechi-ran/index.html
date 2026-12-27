@@ -31,9 +31,9 @@
   #count { font-size: 46px; font-weight: 800; line-height: 1.1; }
   #count small { font-size: 18px; margin: 0 6px; }
   #round { color: #e2b866; font-size: 14px; border-top: 1px solid rgba(244,232,207,.6); display: inline-block; padding: 2px 34px 0; }
-  #caption { position: absolute; top: 15%; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 600; letter-spacing: .12em; opacity: 0; transition: opacity .25s; }
+  #caption { position: absolute; top: 22%; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 600; letter-spacing: .12em; opacity: 0; transition: opacity .25s; }
   #caption b { display: block; font-size: 34px; }
-  #pop { position: absolute; top: 28%; left: 0; right: 0; text-align: center; font-size: 36px; font-weight: 800; color: #ffd166; }
+  #pop { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-size: 36px; font-weight: 800; color: #ffd166; }
   #pop.go { animation: pop .9s ease-out both; }
   @keyframes pop { 0% { opacity: 0; transform: scale(2.2); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
   #special { position: absolute; bottom: 3.5%; left: 50%; transform: translateX(-50%); width: min(80%, 320px); padding: 12px 0; font-size: 22px; font-weight: 800; border: 2px solid rgba(226,184,102,.75); background: rgba(20,8,4,.78); overflow: hidden; touch-action: none; }
@@ -43,11 +43,11 @@
   .pc #special span.key { display: inline; }
   #special.ready { background: #9a1c10; animation: ready .8s infinite alternate; }
   @keyframes ready { to { box-shadow: 0 0 28px 6px rgba(255,170,60,.75); } }
-  #meters { position: absolute; left: 10%; right: 10%; bottom: calc(3.5% + 66px); font-size: 14px; }
+  #meters { width: 70%; margin: 4px auto 0; font-size: 14px; text-shadow: 0 2px 4px #000; }
   #meters div.bar { height: 10px; border: 1px solid rgba(244,232,207,.6); margin: 2px 0 7px; background: rgba(10,4,2,.6); }
   #meters i { display: block; height: 100%; width: 0; background: #e2b866; }
   #boostbar { background: linear-gradient(90deg, #ffb347, #ff3a1c) !important; }
-  #boost { float: right; font-size: 20px; font-weight: 800; line-height: 1; }
+  #boost { display: inline-block; margin-left: 10px; font-size: 32px; font-weight: 800; line-height: 1.1; color: #ffb347; }
   #hint { position: absolute; left: 0; right: 0; bottom: calc(3.5% + 158px); text-align: center; font-size: 18px; }
   #result { background: rgba(8,3,1,.84); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; pointer-events: auto; }
   #verdict { font-size: 84px; font-weight: 800; line-height: 1.1; }
@@ -59,7 +59,7 @@
   #flash { position: absolute; inset: 0; background: #fff3d6; opacity: 0; pointer-events: none; }
   #flash.go { animation: flash .45s ease-out; }
   @keyframes flash { from { opacity: .35; } to { opacity: 0; } }
-  #cutin { position: absolute; left: -10%; right: -10%; top: 19%; padding: 6px 0 10px; text-align: center; opacity: 0; transform: rotate(-6deg); background: linear-gradient(90deg, transparent, rgba(8,2,0,.9) 18%, rgba(8,2,0,.9) 82%, transparent); border-block: 3px solid var(--c); box-shadow: 0 0 24px var(--c); }
+  #cutin { position: absolute; left: -10%; right: -10%; top: 23%; padding: 6px 0 10px; text-align: center; opacity: 0; transform: rotate(-6deg); background: linear-gradient(90deg, transparent, rgba(8,2,0,.9) 18%, rgba(8,2,0,.9) 82%, transparent); border-block: 3px solid var(--c); box-shadow: 0 0 24px var(--c); }
   #cutin small { display: block; font-size: 14px; letter-spacing: .5em; }
   #cutin b { display: block; font-size: clamp(30px, 6.4vh, 50px); font-weight: 800; color: var(--c); text-shadow: 0 0 18px var(--c), 0 3px 0 #000; white-space: nowrap; }
   #cutin.go { animation: cut .9s cubic-bezier(.1,.9,.3,1) both; }
@@ -102,15 +102,14 @@
   </div>
 
   <div id="hud" class="layer" hidden>
-    <div id="top"><div id="count"></div><div id="round"></div></div>
+    <div id="top"><div id="count"></div><div id="round"></div>
+      <div id="meters">加速<span id="boost">+0%</span><div class="bar"><i id="boostbar"></i></div></div>
+    </div>
     <div id="cutin"><small></small><b></b></div>
     <div id="pop"></div>
     <div id="caption"></div>
     <div id="hint"></div>
     <div id="pad">
-      <div id="meters">
-        加速<span id="boost">+0%</span><div class="bar"><i id="boostbar"></i></div>
-      </div>
       <button id="special"><i></i><span></span><span class="key">［K］</span></button>
     </div>
   </div>
