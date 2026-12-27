@@ -135,7 +135,7 @@ function showResult() {
     const f = match.fighters[0];
     $('story').textContent = f.lost === 'grab' ? `${me}は、おじさんの口へ。\nよく噛まれた。`
       : f.lost === 'ringout' ? `${me}、畳に落ちる。\n三秒ルールは、適用されなかった。`
-      : `${me}、静かに回るのをやめた。\nそして誰も、箸をつけなかった。`;
+      : `${me}、敗れる。\nそして誰も、箸をつけなかった。`;
     $('again').textContent = 'もう一番';
   }
   $('stats').textContent = `激突 ${tally.hits}回　大激突 ${tally.big}回　最高 ${store.get()}連勝`;
@@ -177,18 +177,17 @@ function pose(dt) {
   match.fighters.forEach((f, i) => {
     const obj = meshes[i], u = obj.userData;
     if (f.alive) {
-      const rate = 3 + f.spin * 0.19 + f.boost * 0.3 + (f.dash > 0 ? 14 : 0);
+      const rate = 22 + f.boost * 0.3 + (f.dash > 0 ? 14 : 0);
       u.angle += rate * dt * (phase === 'fight' ? 1 : 0);
       u.spin.rotation.y = phase === 'fight' ? u.angle : 0;
-      const wobble = Math.max(0, 1 - f.spin / 40) * 0.38;
-      u.tilt.rotation.set(Math.sin(time * 9 + i) * wobble + f.vz * 0.02, 0, Math.cos(time * 9 + i) * wobble - f.vx * 0.02);
+      u.tilt.rotation.set(f.vz * 0.02, 0, -f.vx * 0.02);
       const squash = Math.sin(time * 14 + i * 2) * 0.025;
       u.tilt.scale.set(1 + squash, 1 - squash, 1 + squash);
       obj.position.set(f.x, f.y, f.z);
       u.ring.position.y = 0.06 - f.y / obj.scale.y;  // the spin mark stays on the floor
       const size = (f.clone ? 0.68 : 1) * (f.big > 0 ? 1.3 : 1);
       obj.scale.setScalar(obj.scale.x + (size - obj.scale.x) * Math.min(1, dt * 10));
-      u.ring.material.opacity = phase === 'fight' ? Math.min(1, f.spin / 100 * 0.7 + f.boost / 80) : 0.15;
+      u.ring.material.opacity = phase === 'fight' ? Math.min(1, 0.7 + f.boost / 80) : 0.15;
       u.ring.rotation.z -= rate * dt * 0.8;
       u.ring.scale.setScalar(S.KINDS[f.kind].r / 0.66);
       u.shield.visible = f.guard > 0;
@@ -254,7 +253,6 @@ function tick(dt, draw = true) {
     const p = match.fighters[0], btn = $('special');
     $('boostbar').style.width = p.boost / S.BOOST_MAX * 100 + '%';
     $('boost').textContent = `+${Math.round(p.boost)}%`;
-    $('grip').style.width = p.spin + '%';
     btn.querySelector('i').style.width = p.gauge + '%';
     btn.querySelector('span').textContent = p.gauge >= 100 ? `押せ！ ${S.KINDS[p.kind].special}` : S.KINDS[p.kind].special;
     btn.classList.toggle('ready', p.gauge >= 100);

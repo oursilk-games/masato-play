@@ -2,14 +2,13 @@
 export const HALF = 4.5;          // half width of the box
 export const ESCAPE_SPEED = 23;  // hitting a wall faster than this = ring out
 export const BOOST_MAX = 50;     // percent
-export const BOOST_FADE = 3;     // percent lost per second
 export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
-  ebi:      { name: '海老',   special: '腰曲がり突進', desc: '一直線に突っ込む。外すと自分が危ない', r: 0.68, mass: 1.48, drain: 1.38, seek: 3.2 },
-  kuromame: { name: '黒豆',   special: 'まめ分身',     desc: '三粒に増えて、まめに働く',         r: 0.62, mass: 1.65, drain: 1.2, seek: 2.6 },
-  kamaboko: { name: '蒲鉾',   special: 'ぷるん返し',   desc: '当たってきた相手をはじき返す',     r: 0.70, mass: 1.32, drain: 1.55, seek: 2.4 },
-  datemaki: { name: '伊達巻', special: '大回転',       desc: '回転を取り戻して、太くなる',       r: 0.72, mass: 1.4, drain: 1.7, seek: 2.3 },
+  ebi:      { name: '海老',   special: '腰曲がり突進', desc: '一直線に突っ込む。外すと自分が危ない', r: 0.68, mass: 1.31, drain: 1.38, seek: 3.2 },
+  kuromame: { name: '黒豆',   special: 'まめ分身',     desc: '三粒に増えて、まめに働く',         r: 0.62, mass: 2.05, drain: 1.2, seek: 2.6 },
+  kamaboko: { name: '蒲鉾',   special: 'ぷるん返し',   desc: '当たってきた相手をはじき返す',     r: 0.70, mass: 1.13, drain: 1.55, seek: 2.4 },
+  datemaki: { name: '伊達巻', special: '大回転',       desc: 'ひと回り太くなって、押し勝つ',       r: 0.72, mass: 1.59, drain: 1.7, seek: 2.3 },
 };
 export const ORDER = ['ebi', 'kuromame', 'kamaboko', 'datemaki'];
 
@@ -89,7 +88,7 @@ export function useSpecial(m, f) {
   } else if (f.kind === 'kamaboko') {
     f.guard = 2.4;
   } else if (f.kind === 'datemaki') {
-    f.spin = Math.min(100, f.spin + 15); f.big = 3.5;
+    f.big = 3.5;
   }
   m.events.push({ type: 'special', f });
   return true;
@@ -121,7 +120,6 @@ function collide(m, a, b) {
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
     f.vx += sign * nx * k - sign * nz * 0.7;
     f.vz += sign * nz * k + sign * nx * 0.7;
-    if (f.guard <= 0 && f.dash <= 0) f.spin -= (0.8 + closing * 0.4) * other.mass / f.mass * (other.dash > 0 ? 1.7 : 1);
     f.gauge = Math.min(100, f.gauge + 9);
     // knocked into the air: the harder the hit, the higher the flight
     if (f.y <= 0.05) f.vy = Math.min(9, 2 + k * 0.42);
@@ -172,7 +170,6 @@ export function step(m, dt) {
       f.life -= dt;
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
     }
-    f.spin -= f.drain * dt * (sudden ? 3.2 : 1);
     f.gauge = Math.min(100, f.gauge + dt * 7);
     let ax = -f.x * 0.75 - f.z * 0.4, az = -f.z * 0.75 + f.x * 0.4;  // bowl + swirl
     const foe = nearestEnemy(m, f);
@@ -197,18 +194,16 @@ export function step(m, dt) {
         m.events.push({ type: 'land', x: f.x, z: f.z });
       }
     }
-    f.boost = Math.max(0, f.boost - BOOST_FADE * dt);
     const fast = 1 + f.boost / 100;
     f.x += f.vx * dt * fast; f.z += f.vz * dt * fast;
 
     const lim = HALF - radius(f);
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) {
       if (Math.abs(f[p]) <= lim || f[p] * f[v] <= 0) continue;
-      const limit = (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? 0.75 : 1);
+      const limit = (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (m.time - SUDDEN_DEATH) * 0.025) : 1);
       if (Math.abs(f[v]) > limit) { eliminate(m, f, 'ringout'); break; }
-      f[p] = Math.sign(f[p]) * lim; f[v] *= -0.92; f.spin -= 0.5;
+      f[p] = Math.sign(f[p]) * lim; f[v] *= -0.92;
     }
-    if (f.alive && f.spin <= 0) eliminate(m, f, 'stop');
   }
   const live = m.fighters.filter(f => f.alive);
   for (let i = 0; i < live.length; i++)

@@ -143,16 +143,6 @@ function onlooker(kimono, hair, x, z) {
   return g;
 }
 
-function face(parent, y, z, s = 1) {
-  const black = mat('#0a0503', { roughness: 0.1, envMapIntensity: 1 }), shine = new THREE.MeshBasicMaterial({ color: '#fff' });
-  for (const side of [-1, 1]) {
-    mesh(new THREE.SphereGeometry(0.085 * s, 14, 10), black, side * 0.19 * s, y, z, parent, false);
-    mesh(new THREE.SphereGeometry(0.026 * s, 8, 6), shine, side * 0.19 * s + 0.03 * s, y + 0.04 * s, z + 0.07 * s, parent, false);
-    const brow = mesh(new THREE.BoxGeometry(0.2 * s, 0.045 * s, 0.04 * s), black, side * 0.19 * s, y + 0.15 * s, z, parent, false);
-    brow.rotation.z = side * 0.42;  // determined
-  }
-}
-
 const models = {
   ebi() {
     const g = new THREE.Group();
@@ -183,7 +173,6 @@ const models = {
       const feel = new THREE.CatmullRomCurve3([V(0.12 + s * 0.1, 0.5, 0.55), V(0.12 + s * 0.4, 1.05, 0.45), V(0.12 + s * 0.7, 0.95, -0.1)]);
       mesh(new THREE.TubeGeometry(feel, 16, 0.014, 5), mat('#b9300f'), 0, 0, 0, g);
     }
-    const f = new THREE.Group(); f.position.x = 0.12; g.add(f); face(f, 0.4, 0.69, 0.9);
     return g;
   },
   kuromame() {
@@ -192,7 +181,6 @@ const models = {
     for (const [x, y, z, s] of [[0, 0.46, 0.05, 1.15], [-0.34, 0.3, -0.22, 0.8], [0.35, 0.28, -0.2, 0.75]])
       mesh(new THREE.SphereGeometry(0.38, 32, 24), bean, x, y, z, g).scale.set(s, s * 0.95, s);
     mesh(new THREE.OctahedronGeometry(0.1), mat('#ffd36a', { metalness: 1, roughness: 0.2, emissive: '#5a3a00' }), 0, 0.9, 0, g);
-    face(g, 0.48, 0.5);
     return g;
   },
   kamaboko() {
@@ -206,7 +194,6 @@ const models = {
     half(0.66, 0.46, lacquer('#e8436b', { roughness: 0.45 }));
     half(0.54, 0.5, lacquer('#fff3e2', { roughness: 0.5, clearcoat: 0.5 }));
     mesh(new THREE.BoxGeometry(1.44, 0.2, 0.66), mat('#ffffff', { map: wood('#c99457') }), 0, 0.11, 0, g);
-    face(g, 0.52, 0.31);
     return g;
   },
   datemaki() {
@@ -231,7 +218,6 @@ const models = {
     geo.computeVertexNormals();
     const rim = lacquer('#b4600f', { roughness: 0.5 }), cut = lacquer('#ffffff', { map: swirl, roughness: 0.55, clearcoat: 0.4 });
     mesh(geo, [rim, cut, cut], 0, 0.42, 0, g);
-    face(g, 0.44, 0.7);
     return g;
   },
 };
