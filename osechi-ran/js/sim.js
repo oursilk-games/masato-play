@@ -17,7 +17,7 @@ export const KINDS = {
   tai:       { name: '鯛',       special: 'おめでたの祝砲', luck: 'めでたさ',   color: '#ff5468', desc: '特大の祝い玉で相手を撃ち抜く',     r: 0.72, mass: 1.91, seek: 2.5 },
   renkon:    { name: 'れんこん', special: '見通しの落雷',   luck: '先の見通し', color: '#6fd8ff', desc: '相手の頭上に雷を落とす',           r: 0.70, mass: 1.42, seek: 2.6 },
   yatsu:     { name: '八頭',     special: '八つ頭の出世',   luck: '立身出世',   color: '#d9a06a', desc: '大きくなって、何でも弾き返す',     r: 0.70, mass: 1.53, seek: 2.6 },
-  namasu:    { name: '紅白なます', special: '水引きの早業', luck: '家内安全',   color: '#ff9a8a', desc: '瞬時に回り込んで、外へ突き出す',   r: 0.66, mass: 0.90, seek: 2.9 },
+  namasu:    { name: '紅白なます', special: '水引きの早業', luck: '家内安全',   color: '#ff9a8a', desc: '瞬時に回り込んで、外へ突き出す',   r: 0.66, mass: 1.00, seek: 2.6 },
 };
 export const ORDER = Object.keys(KINDS);
 
@@ -139,7 +139,7 @@ export function useSpecial(m, f) {
   } else if (f.kind === 'yatsu') {
     blast(m, f.x, f.z, f.owner, 2.0, 14); f.giant = 4.5;
   } else if (f.kind === 'namasu') {
-    f.blink = 2; f.blinkWait = 0; f.guard = 1.4;
+    f.blink = 1; f.blinkWait = 0; f.guard = 0.6;
   } else if (f.kind === 'konbu') {
     f.vortex = 1.3; f.guard = 1.3;
   }
@@ -179,7 +179,7 @@ function stepSpecials(m, dt) {
         const gap = radius(f) + radius(foe) + 0.25;
         m.events.push({ type: 'blink', x: f.x, z: f.z });
         f.x = foe.x - ox * gap; f.z = foe.z - oz * gap; f.y = 0; f.vy = 0;
-        f.vx = ox * 17; f.vz = oz * 17; f.dash = 0.3;
+        f.vx = ox * 13; f.vz = oz * 13; f.dash = 0.3;
         m.events.push({ type: 'blink', x: f.x, z: f.z });
       }
     }
