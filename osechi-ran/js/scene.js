@@ -367,13 +367,13 @@ export function createScene(canvas) {
   const banner = canvasTex(1024, 128, (g, w, h) => {
     g.fillStyle = '#150d1c'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#d9c9a4'; g.font = `800 76px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    [...'迎春お重の乱迎春'].forEach((ch, i) => g.fillText(ch, 64 + i * 128, h / 2 + 4));
+    [...'迎春正月大戦極迎'].forEach((ch, i) => g.fillText(ch, 64 + i * 128, h / 2 + 4));
   });
   mesh(new THREE.PlaneGeometry(16, 2), mat('#ffffff', { map: banner }), 0, 7.6, WZ + 1, scene, false);
   for (const [x, t] of [[-3.6, '謹賀'], [3.6, '新年']]) { const s = scroll(t); s.position.set(x, 3.4, WZ + 0.8); scene.add(s); }
 
   const lanterns = [];
-  for (const [x, y, z, t] of [[-6.3, 5.2, -9, '重'], [6.3, 5.2, -9, '乱'], [-2.6, 7, -13, '福'], [2.6, 7, -13, '春']]) {
+  for (const [x, y, z, t] of [[-6.3, 5.2, -9, '戦'], [6.3, 5.2, -9, '極'], [-2.6, 7, -13, '福'], [2.6, 7, -13, '春']]) {
     const l = lantern(t); l.position.set(x, y, z); scene.add(l); lanterns.push(l);
   }
 
