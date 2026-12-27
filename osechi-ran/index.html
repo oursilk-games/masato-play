@@ -85,10 +85,26 @@
   #o-key { font-size: 18px; } #o-key b { display: block; font-size: 46px; letter-spacing: .25em; color: #ffd166; }
   #o-seats { list-style: none; margin: 10px 0; } #o-seats li { padding: 5px 0; border-bottom: 1px solid rgba(244,232,207,.25); } #o-seats li.me { color: #ffd166; }
   #o-note { min-height: 1.6em; margin-top: 10px; font-size: 14px; color: #e2b866; }
-  #best b { display: block; font-size: 26px; letter-spacing: .2em; color: #ffd166; }
-  #rank { font-size: 14px; text-align: center; margin: 6px 0; }
-  #rank b { display: block; font-size: 30px; letter-spacing: .2em; color: #ffd166; }
+  #best, #rank { text-align: center; line-height: 1.35; }
+  #best { display: block; width: 72%; margin: 0 auto 6px; padding: 6px 10px; border: 1px solid rgba(226,184,102,.7); background: rgba(14,5,2,.78); pointer-events: auto; cursor: pointer; color: #f4e8cf; }
+  #rank { width: 72%; margin: 6px auto; }
+  :is(#best, #rank) span { display: block; }
+  :is(#best, #rank) b { display: block; font-size: 28px; letter-spacing: .2em; color: #ffd166; }
+  :is(#best, #rank) .step { font-size: 12px; letter-spacing: .15em; }
+  :is(#best, #rank) .pips { display: flex; gap: 4px; justify-content: center; margin: 2px 0 4px; }
+  .pips i { width: 18px; height: 6px; background: rgba(244,232,207,.22); } .pips i.on { background: #ffd166; }
+  :is(#best, #rank) .gauge { height: 8px; border: 1px solid rgba(244,232,207,.6); background: rgba(10,4,2,.6); }
+  .gauge i { display: block; height: 100%; background: linear-gradient(90deg, #ffb347, #ff3a1c); }
+  :is(#best, #rank) .next { font-size: 14px; margin-top: 3px; } .next strong { font-size: 19px; color: #ff9a3c; margin: 0 2px; }
+  #best .more { font-size: 11px; opacity: .65; }
+  #rank .change { font-size: 20px; font-weight: 800; color: #ff9a3c; }
   #rank em { display: block; font-style: normal; font-weight: 800; color: #ff6a3a; font-size: 20px; } #rank em.down { color: #9fb4e0; }
+  #ladder { display: flex; align-items: center; justify-content: center; background: rgba(10,4,2,.92); pointer-events: auto; z-index: 3; }
+  #ladder-list { list-style: none; }
+  #ladder-list li { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; font-size: 21px; border-bottom: 1px solid rgba(244,232,207,.2); }
+  #ladder-list li.me { background: rgba(226,184,102,.28); color: #ffd166; font-weight: 800; }
+  #ladder-list em { font-style: normal; font-size: 13px; width: 1em; } #ladder-list small { margin-left: auto; font-size: 12px; }
+  #ladder p { font-size: 11px; margin-top: 10px; line-height: 1.7; }
   /* first the title alone, then the dish picker alone */
   #begin { position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); white-space: nowrap; }
   #title.choosing h1, #title.choosing p.tag, #title.choosing #begin, #title:not(.choosing) #choose { display: none; }
@@ -174,6 +190,15 @@
       </div>
       <p id="o-note"></p>
       <button class="plain" id="o-back">もどる</button>
+    </div>
+  </div>
+
+  <div id="ladder" class="layer" hidden>
+    <div class="panel">
+      <h2>ランク一覧</h2>
+      <ul id="ladder-list"></ul>
+      <p>一人用で勝つと +20点（連勝で最大 +40点）、負けると −10点<br>知らない人との対戦は +40点／−15点<br>友達との対戦は変わりません</p>
+      <button class="plain">とじる</button>
     </div>
   </div>
 

@@ -69,7 +69,7 @@ function toTitle() {
   $('name').textContent = k.name;
   $('skill').innerHTML = `ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}`;
   const pt = R.points();
-  $('best').innerHTML = `<b>${R.rankName(pt)}</b>${pt}点　${R.toNext(pt)}${store.get() ? `<br>最高 ${store.get()}連勝` : ''}`;
+  $('best').innerHTML = `${R.card(pt)}<span class="more">ランク一覧を見る ›</span>`;
 }
 function toAim() {
   phase = 'ready'; newMatch(); show('hud'); tally = { hits: 0, big: 0 };
@@ -218,7 +218,7 @@ function showResult() {
   if (!ranked) { box.innerHTML = '友達との対戦は、ランクが変わりません'; return; }
   const humans = match.fighters.filter(f => f.human && !f.clone).length;
   const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', round);
-  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<b>${R.rankName(r.after)}</b>${r.after}点（${r.change >= 0 ? '+' : ''}${r.change}）`;
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">${r.change >= 0 ? '+' : ''}${r.change}点</span>${R.card(r.after)}`;
   resultText += `ランク「${R.rankName(r.after)}」`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   if (r.up > 0) { pop('昇格！'); A.win(); }
@@ -236,6 +236,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyK' || e.code === 'ShiftLeft') special();
 });
 const turn = d => { A.unlock(); pick = (pick + d + S.ORDER.length) % S.ORDER.length; A.taiko(0.4); toTitle(); };
+$('best').onclick = () => { A.unlock(); $('ladder-list').innerHTML = R.ladder(R.points()); $('ladder').hidden = false; };
+$('ladder').onclick = () => { $('ladder').hidden = true; };
 $('begin').onclick = () => { A.unlock(); A.taiko(); choosing = true; toTitle(); };
 $('to-top').onclick = () => { choosing = false; toTitle(); };
 $('prev').onclick = () => turn(-1);
