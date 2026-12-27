@@ -118,6 +118,17 @@ function scroll(text) {
   return new THREE.Mesh(new THREE.PlaneGeometry(1.25, 5), mat('#ffffff', { map: tex }));
 }
 
+function family({ kimono, hair, at: [x, z], size, glasses, bun, tails }) {
+  const g = onlooker(kimono, hair, x, z), head = g.userData.head;
+  g.position.y = -2.3; g.scale.setScalar(size);
+  g.rotation.y = Math.atan2(-x, -z);  // facing the box
+  const locks = mat(hair, { roughness: 0.5 }), rim = mat('#b08a4a', { roughness: 0.3 });
+  if (bun) mesh(new THREE.SphereGeometry(0.42, 20, 14), locks, 0, 0.85, -0.45, head);
+  if (tails) for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.34, 18, 12), locks, s * 0.92, 0.2, -0.1, head);
+  if (glasses) for (const s of [-1, 1]) mesh(new THREE.TorusGeometry(0.21, 0.025, 8, 24), rim, s * 0.27, 0.05, 0.8, head, false);
+  return g;
+}
+
 // Silent relatives around the table, watching a little too closely.
 function onlooker(kimono, hair, x, z) {
   const g = new THREE.Group(); g.position.set(x, -1.2, z);
@@ -397,8 +408,17 @@ export function createScene(canvas) {
   const rim = new THREE.DirectionalLight('#6b83d8', 0.9); rim.position.set(4, 5, -12); scene.add(rim);
 
   // table and room
-  const table = mesh(new THREE.BoxGeometry(30, 1, 22), lacquer('#ffffff', { map: wood('#4a2310', [3, 2]), roughness: 0.35 }), 0, -1.2, 0, scene, false);
+  const timber = lacquer('#ffffff', { map: wood('#4a2310', [2, 2]), roughness: 0.35 });
+  const table = mesh(new THREE.BoxGeometry(14.5, 0.8, 14.5), timber, 0, -1.1, 0, scene, false);
   table.receiveShadow = true;
+  for (const x of [-6.4, 6.4]) for (const z of [-6.4, 6.4]) mesh(new THREE.BoxGeometry(0.9, 2.8, 0.9), timber, x, -2.9, z, scene, false);
+  const tatami = canvasTex(256, 256, (g, w) => {
+    g.fillStyle = '#6f6a35'; g.fillRect(0, 0, w, w);
+    for (let y = 0; y < w; y += 4) { g.fillStyle = `rgba(30,25,0,${0.1 + rnd() * 0.2})`; g.fillRect(0, y, w, 1.5); }
+    g.fillStyle = '#201408'; g.fillRect(0, 0, w, 10); g.fillRect(0, 0, 10, w);
+  }, [7, 6]);
+  const floor = mesh(new THREE.PlaneGeometry(70, 60), mat('#ffffff', { map: tatami }), 0, -4.3, 4, scene, false);
+  floor.rotation.x = -Math.PI / 2;
   buildBox(scene);
 
   const WZ = -15.5;
@@ -431,12 +451,15 @@ export function createScene(canvas) {
     const glow = new THREE.PointLight('#ff6a2a', 55, 16, 1.8); glow.position.set(x, 5, -8); scene.add(glow);
   }
 
+  // father, mother, grandmother, grandfather and the little one
   const people = [
-    onlooker('#22263f', '#0d0806', -4.6, -8.4),
-    onlooker('#4d141c', '#140b08', 0.2, -10.2),
-    onlooker('#2a3324', '#57504a', 4.8, -8.2),
+    family({ kimono: '#1f2a4a', hair: '#0d0806', at: [-4.9, -7.9], size: 1.2, glasses: true }),
+    family({ kimono: '#7a2030', hair: '#1a0c06', at: [4.9, -7.9], size: 1.12, bun: true }),
+    family({ kimono: '#4a3a52', hair: '#b9b4ac', at: [0, -9], size: 1.05, bun: true }),
+    family({ kimono: '#2a3324', hair: '#8a857e', at: [-7.9, -1.6], size: 1.1 }),
+    family({ kimono: '#d0562a', hair: '#140b08', at: [7.4, -1], size: 0.85, tails: true }),
   ];
-  people.forEach(p => scene.add(p));
+  for (const p of people) scene.add(p);
 
   // drifting motes of light
   const dustGeo = new THREE.BufferGeometry();
@@ -534,14 +557,19 @@ export function createScene(canvas) {
   const look = V(0, 0.4, -1.6), want = V(), focus = V();
   let shake = 0;
   function update(dt, time, view) {
-    // camera: slow orbit on the title, pushes in on big moments
-    const elev = view.title ? 0.42 : 0.68, yaw = view.title ? Math.sin(time * 0.22) * 0.34 : 0;
-    const zoom = view.title ? 0.92 : view.focus ? 0.62 : 1;
-    focus.set(0, 0.4, -1.6);
+    // camera: slow orbit on the title; in a match it follows your dish from behind
+    const who = view.title ? null : view.watch;
+    const fov = who ? 56 : 45;
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
+    const elev = view.title ? 0.42 : who ? 0.5 : 0.68;
+    const yaw = view.title ? Math.sin(time * 0.22) * 0.34 : who ? (who.x / HALF) * 0.55 : 0;
+    const zoom = view.title ? 0.95 : view.focus ? 0.55 : who ? 0.7 : 1;
+    focus.set(0, 0.4, -1.2);
+    if (who) focus.set(who.x * 0.6, 1.1, who.z * 0.45 - 1.6);
     if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
-    look.lerp(focus, 1 - Math.exp(-6 * dt));
+    look.lerp(focus, 1 - Math.exp(-(who ? 3 : 6) * dt));
     want.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(dist * zoom).add(look);
-    camera.position.lerp(want, 1 - Math.exp(-5 * dt));
+    camera.position.lerp(want, 1 - Math.exp(-(who ? 2.5 : 5) * dt));
     camera.lookAt(look);
     shake *= Math.exp(-7 * dt);
     camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
@@ -550,9 +578,11 @@ export function createScene(canvas) {
     motes.rotation.y = time * 0.02;
     for (const p of people) {
       const u = p.userData, t = view.watch;
-      u.head.rotation.y = Math.atan2((t ? t.x : 0) - p.position.x, (t ? t.z : 0) - p.position.z) * 0.7;
+      const to = Math.atan2((t ? t.x : 0) - p.position.x, (t ? t.z : 0) - p.position.z) - p.rotation.y;
+      u.head.rotation.y = Math.atan2(Math.sin(to), Math.cos(to)) * 0.8;
       u.head.rotation.x = 0.22 + Math.sin(time * 1.3 + u.phase) * 0.03;
-      p.rotation.x += ((view.excited ? 0.2 : 0.05) - p.rotation.x) * dt * 3;
+      p.rotation.order = 'YXZ';
+      p.rotation.x += ((view.excited ? 0.16 : 0.03) - p.rotation.x) * dt * 3;
       u.pupils.forEach(e => e.scale.setScalar(view.excited ? 0.65 : 1));
       u.mouth.scale.set(view.excited ? 1.25 : 1, view.excited ? 1.4 : 0.6, 1);
     }
