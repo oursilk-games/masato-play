@@ -10,7 +10,9 @@ export const points = () => { try { return Math.max(0, Number(localStorage.getIt
 // how='solo' grows with the winning streak; how='online' is a match against strangers
 export function record(won, how, round = 1) {
   const before = points();
-  const change = how === 'online' ? (won ? 40 : -15) : (won ? 20 + Math.min(20, (round - 1) * 5) : -10);
+  // losing is gentle up to the middle rank, so beginners keep climbing
+  const loss = rankOf(before) <= 3 ? -5 : how === 'online' ? -15 : -10;
+  const change = won ? (how === 'online' ? 40 : 20 + Math.min(20, (round - 1) * 5)) : loss;
   const after = Math.max(0, before + change);
   try { localStorage.setItem('osechi-points', after); } catch { /* private mode */ }
   return { before, after, change: after - before, up: rankOf(after) - rankOf(before) };
