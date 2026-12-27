@@ -46,13 +46,14 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
       r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0, giant: 0, blink: 0, blinkWait: 0,
       spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
-      dash: 0, guard: 0, big: 0, life: 0, think: rand() * 1.5,
+      dash: 0, guard: 0, big: 0, bonk: 0, life: 0, think: rand() * 1.5,
     };
   });
   return {
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: { state: 'idle', t: 9 + rand() * 4, x: 0, z: 0 },
     steer: null, shots: [], bolts: [],
+    boss: { state: 'wait', t: 4 + rand() * 3, x: 0, z: 0, vx: 0, vz: 0 },
   };
 }
 
@@ -125,7 +126,7 @@ export function useSpecial(m, f) {
       m.fighters.push({
         ...f, id: m.fighters.length, clone: true, isPlayer: false, human: false,
         r: 0.42, mass: 0.7, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0,
-        seek: 7, life: 8, dash: 0, guard: 0, big: 0, slam: false,
+        seek: 7, life: 8, dash: 0, guard: 0, big: 0, bonk: 0, slam: false,
       });
     }
   } else if (f.kind === 'kamaboko') {
@@ -281,6 +282,49 @@ function collide(m, a, b) {
   m.events.push({ type: 'hit', x: a.x + nx * radius(a), z: a.z + nz * radius(a), power: closing, a, b });
 }
 
+// A giant Ise lobster drops in once a match, charges at whoever is closest, and leaves.
+export const BOSS_R = 1.5;
+function stepBoss(m, dt) {
+  const b = m.boss;
+  if (b.state === 'gone') return;
+  b.t -= dt;
+  if (b.state === 'wait') {
+    if (b.t > 0) return;
+    const a = m.rand() * Math.PI * 2;
+    b.state = 'warn'; b.t = 1.8; b.x = Math.cos(a) * 1.5; b.z = Math.sin(a) * 1.5;
+    m.events.push({ type: 'boss-warn' });
+  } else if (b.state === 'warn') {
+    if (b.t > 0) return;
+    blast(m, b.x, b.z, -1, 2.8, 22);
+    b.state = 'rampage'; b.t = 7; b.vx = b.vz = 0;
+    m.events.push({ type: 'boss-land', x: b.x, z: b.z });
+  } else if (b.state === 'rampage') {
+    let prey = null, bd = Infinity;
+    for (const f of m.fighters) {
+      f.bonk -= dt;
+      if (!f.alive || f.bonk > 0) continue;  // go for someone it has not just hit
+      const d = len(f.x - b.x, f.z - b.z);
+      if (d < bd) { bd = d; prey = f; }
+    }
+    if (prey) { const d = bd || 1; b.vx += (prey.x - b.x) / d * 22 * dt; b.vz += (prey.z - b.z) / d * 22 * dt; }
+    const sp = len(b.vx, b.vz);
+    if (sp > 7.5) { b.vx *= 7.5 / sp; b.vz *= 7.5 / sp; }
+    b.x += b.vx * dt; b.z += b.vz * dt;
+    const lim = HALF - BOSS_R;
+    if (Math.abs(b.x) > lim) { b.x = Math.sign(b.x) * lim; b.vx *= -1; }
+    if (Math.abs(b.z) > lim) { b.z = Math.sign(b.z) * lim; b.vz *= -1; }
+    for (const f of m.fighters) {
+      if (!f.alive || f.bonk > 0 || f.y > 1.4 || len(f.x - b.x, f.z - b.z) > BOSS_R + radius(f)) continue;
+      const d = len(f.x - b.x, f.z - b.z) || 1;
+      const k = 24 / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
+      f.vx = (f.x - b.x) / d * k; f.vz = (f.z - b.z) / d * k; f.vy = 7; f.y = Math.max(f.y, 0.06);
+      f.dash = 0; f.slam = false; f.bonk = 1.1;
+      m.events.push({ type: 'boss-hit', x: f.x, z: f.z });
+    }
+    if (b.t <= 0) { b.state = 'leave'; b.t = 1.2; m.events.push({ type: 'boss-leave', x: b.x, z: b.z }); }
+  } else if (b.t <= 0) b.state = 'gone';
+}
+
 const BUSY_HASHI = 20;  // seconds; after this the chopsticks come far more often
 
 function stepHashi(m, dt) {
@@ -383,6 +427,7 @@ export function step(m, dt) {
     }
   }
   stepHashi(m, dt);
+  stepBoss(m, dt);
 
   const left = real(m);
   if (m.online) {

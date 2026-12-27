@@ -470,6 +470,61 @@ export function makeFighter(kind, isPlayer) {
   return root;
 }
 
+// The guest star: a spiny Ise lobster far too big for the box.
+function makeIseEbi() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const shell = lacquer('#a3160a', { roughness: 0.35 }), dark = lacquer('#5a0b05'), pale = mat('#f0b48a', { roughness: 0.5 }), black = mat('#050202', { roughness: 0.15 });
+  const ell = (r, m, x, y, z, sx, sy, sz, parent = body) => { const o = mesh(new THREE.SphereGeometry(r, 24, 18), m, x, y, z, parent); o.scale.set(sx, sy, sz); return o; };
+  ell(0.75, shell, 0, 0.85, 0.35, 0.9, 0.8, 1.15);                       // carapace
+  for (let i = 0; i < 5; i++) {                                          // jointed tail
+    const k = 1 - i * 0.11;
+    ell(0.55 * k, i % 2 ? dark : shell, 0, 0.78 - i * 0.07, -0.5 - i * 0.34, 1.1, 0.75, 0.6);
+    ell(0.5 * k, pale, 0, 0.62 - i * 0.07, -0.5 - i * 0.34, 0.95, 0.4, 0.55);
+  }
+  for (const a of [-0.6, -0.3, 0, 0.3, 0.6]) {                            // tail fan
+    const fin = mesh(new THREE.ConeGeometry(0.2, 0.75, 8), shell, Math.sin(a) * 0.5, 0.42, -2.3 - Math.cos(a) * 0.15, body);
+    fin.rotation.set(-Math.PI / 2, a, 0); fin.scale.z = 0.25;
+  }
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {                  // spines
+    const sp = mesh(new THREE.ConeGeometry(0.07, 0.32, 6), pale, s * (0.14 + (i % 2) * 0.22), 1.42 - Math.abs(i - 2) * 0.07 - (i % 2) * 0.09, -0.15 + i * 0.25, body);
+    sp.rotation.set(0.5, 0, -s * 0.35);
+  }
+  const rod = (parent, m, pts, r) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), 24, r, 8), m, 0, 0, 0, parent);
+  const feelers = [], legs = [];
+  for (const s of [-1, 1]) {
+    ell(0.15, black, s * 0.38, 1.22, 1.08, 1, 1, 1);
+    mesh(new THREE.ConeGeometry(0.1, 0.45, 8), shell, s * 0.22, 1.36, 1.05, body).rotation.x = 0.7;  // horns
+    const f = new THREE.Group(); f.position.set(s * 0.25, 1.05, 1.05); body.add(f); feelers.push(f);
+    rod(f, shell, [[0, 0, 0], [s * 0.45, 0.65, 0.75], [s * 1.25, 1.0, 0.7], [s * 2.1, 0.8, -0.2]], 0.075);
+    rod(f, pale, [[s * 2.1, 0.8, -0.2], [s * 2.5, 0.55, -1.0]], 0.035);
+    rod(body, pale, [[s * 0.2, 0.9, 1.15], [s * 0.45, 0.8, 1.85], [s * 0.85, 0.7, 2.2]], 0.035);
+    for (let i = 0; i < 4; i++) {
+      const leg = new THREE.Group(); leg.position.set(s * 0.45, 0.65, 0.75 - i * 0.4); body.add(leg); legs.push(leg);
+      rod(leg, i % 2 ? shell : dark, [[0, 0, 0], [s * 0.6, 0.25, 0.06], [s * 0.95, -0.55, 0.14]], 0.085);
+    }
+  }
+  const ring = mesh(new THREE.RingGeometry(1.5, 2.1, 48), new THREE.MeshBasicMaterial({ color: '#ff3b12', transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0, 0.07, 0, g, false);
+  ring.rotation.x = -Math.PI / 2;
+  g.visible = false;
+
+  // b is the match's lobster state
+  function show(b, time) {
+    g.visible = !!b && (b.state === 'warn' || b.state === 'rampage' || b.state === 'leave');
+    if (!g.visible) return;
+    g.position.set(b.x, 0, b.z);
+    const warn = b.state === 'warn', leave = b.state === 'leave';
+    ring.visible = !leave; ring.material.opacity = warn ? 0.55 + 0.45 * Math.sin(time * 18) : 0.45;
+    body.visible = !warn || b.t < 0.7;
+    const gone = leave ? 1 - Math.max(0, b.t) / 1.2 : 0;
+    body.position.set(0, warn ? Math.max(0, b.t / 0.7) * 14 : gone * gone * 16 + Math.abs(Math.sin(time * 11)) * 0.1, -gone * 8);
+    if (b.state === 'rampage' && Math.hypot(b.vx, b.vz) > 0.5) body.rotation.y = Math.atan2(b.vx, b.vz);
+    else if (warn) body.rotation.y = 0;  // face the camera on the way down
+    feelers.forEach((f, i) => f.rotation.set(Math.sin(time * 6 + i) * 0.18, Math.sin(time * 4 + i * 2) * 0.25, 0));
+    legs.forEach((l, i) => l.rotation.x = Math.sin(time * 16 + i * 1.7) * 0.35);
+  }
+  return { group: g, show };
+}
+
 // Long serving chopsticks and the arm of whoever at the table is nearest to the prey.
 function makeServer(people) {
   const g = new THREE.Group(); g.visible = false;
@@ -612,6 +667,7 @@ export function createScene(canvas) {
   scene.add(motes);
 
   const server = makeServer(people); scene.add(server.group);
+  const iseebi = makeIseEbi(); scene.add(iseebi.group);
   const danger = new THREE.Mesh(new THREE.RingGeometry(0.72, 1.0, 48),
     new THREE.MeshBasicMaterial({ color: '#ff2a12', transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   danger.rotation.x = -Math.PI / 2; danger.position.y = 0.05; danger.visible = false; scene.add(danger);
@@ -757,5 +813,5 @@ export function createScene(canvas) {
     return ray.ray.intersectPlane(ground, V());
   };
 
-  return { fx, setShots, scene, resize, update, burst, pick, serve: server.serve, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { fx, setShots, scene, resize, update, burst, pick, serve: server.serve, boss: iseebi.show, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

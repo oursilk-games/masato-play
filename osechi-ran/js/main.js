@@ -59,7 +59,7 @@ function newMatch(made) {
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
   world.setShots([]); $('cutin').classList.remove('go');
-  world.serve(null); world.danger.visible = false;
+  world.serve(null); world.boss(null); world.danger.visible = false;
 }
 
 function toTitle() {
@@ -161,6 +161,16 @@ function handle(e) {
     A.whoosh(); A.taiko(0.6); world.fx('ring', e.x, e.z, '#fff27a', 1.6); world.burst(e.x, 0.5, e.z, 40, 7, '#fff27a');
   } else if (e.type === 'warn') {
     A.warn(); caption('箸が、来る。<br><small>連打で逃げろ</small>', 1.6);
+  } else if (e.type === 'boss-warn') {
+    A.warn(); A.taiko(1); caption('<b>伊勢海老</b>乱入！<br><small>ぶつかると吹っ飛ぶぞ</small>', 2.2);
+  } else if (e.type === 'boss-land') {
+    A.boom(); A.taiko(1); freeze = 0.12; world.shake(1.6); pop('乱入！'); flash();
+    world.fx('ring', e.x, e.z, '#ff3b1f', 3); world.fx('pillar', e.x, e.z, '#ffb347', 2); world.burst(e.x, 0.4, e.z, 120, 11, '#ff6a2a');
+  } else if (e.type === 'boss-hit') {
+    A.clash(9); freeze = 0.05; world.shake(0.8); pop('ドン！');
+    world.fx('ring', e.x, e.z, '#ff8a3a', 1.2); world.burst(e.x, 0.6, e.z, 40, 8, '#ffd9a0');
+  } else if (e.type === 'boss-leave') {
+    A.whoosh(); caption('伊勢海老、帰る。', 1.4);
   } else if (e.type === 'miss') {
     A.taiko(0.6); world.shake(0.25);
   } else if (e.type === 'vanish') {
@@ -393,6 +403,7 @@ function snapshot() {
     f: match.fighters.map(f => [f.kind, f.owner, +f.clone, +f.alive, +f.human, ...FIELDS.map(k => round2(f[k]))]),
     shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
     bolts: match.bolts.map(b => ({ x: round2(b.x), z: round2(b.z) })),
+    boss: { state: match.boss.state, t: round2(match.boss.t), x: round2(match.boss.x), z: round2(match.boss.z), vx: round2(match.boss.vx), vz: round2(match.boss.vz) },
     hashi: { state: h.state, t: round2(h.t), x: round2(h.x), z: round2(h.z), caught: h.caught ? h.caught.id : -1 },
   };
 }
@@ -424,7 +435,7 @@ function receive(s) {
     FIELDS.forEach((k, j) => { if (k !== 'x' && k !== 'z') f[k] = v[j]; });
     f.to = { x: v[0], z: v[1] };
   });
-  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts;
+  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts; match.boss = s.boss;
   match.hashi = { ...s.hashi, caught: match.fighters[s.hashi.caught] };
   match.over = s.over; match.winner = match.fighters[s.winner] || null;
   for (const [i, text] of s.ev) {
@@ -512,6 +523,7 @@ function pose(dt) {
     }
   });
 
+  world.boss(match.boss, time);
   const h = match.hashi, tip = world.serve(h, dt);
   world.danger.visible = h.state === 'warn';
   if (h.state === 'warn') {
@@ -577,7 +589,7 @@ function tick(dt, draw = true) {
   if (draw) {
     const p = me();
     world.update(dt, time, {
-      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.state !== 'idle', focus, excited: excited > 0 || phase === 'title',
+      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.state !== 'idle' || match.boss.state === 'warn', focus, excited: excited > 0 || phase === 'title',
       watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }
