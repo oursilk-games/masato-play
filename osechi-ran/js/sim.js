@@ -6,14 +6,14 @@ export const FADE_EVERY = 0.3;   // no tap for this long: boost drops 1%
 export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
-  ebi:       { name: '海老',     special: '長生き腰曲がり突き', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.37, seek: 3.2 },
-  kuromame:  { name: '黒豆',     special: 'まめに働く豆爆弾', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.01, seek: 2.6 },
-  kamaboko:  { name: '蒲鉾',     special: '魔よけの紅白波', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.45, seek: 2.4 },
-  datemaki:  { name: '伊達巻',   special: '知恵が巻き起こる風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.94, seek: 2.3 },
-  gomame:    { name: 'ごまめ',   special: '豊作よぶ三段突き', luck: '五穀豊穣',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.06, seek: 3.0 },
-  kinton:    { name: '栗きんとん', special: '金運どっさり落とし', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.32, seek: 2.4 },
-  kazunoko:  { name: '数の子',   special: '子宝ざくざく花火', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を三連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.85, seek: 2.7 },
-  konbu:     { name: '昆布巻き', special: 'よろこびの大渦', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.24, seek: 2.6 },
+  ebi:       { name: '海老',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.37, seek: 3.2 },
+  kuromame:  { name: '黒豆',     special: 'まめまめの爆撃', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.01, seek: 2.6 },
+  kamaboko:  { name: '蒲鉾',     special: '魔よけの波動', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.45, seek: 2.4 },
+  datemaki:  { name: '伊達巻',   special: '知恵巻きの旋風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.94, seek: 2.3 },
+  gomame:    { name: 'ごまめ',   special: '豊作の連撃', luck: '五穀豊穣',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.06, seek: 3.0 },
+  kinton:    { name: '栗きんとん', special: '黄金の隕石', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.32, seek: 2.4 },
+  kazunoko:  { name: '数の子',   special: '子だくさんの乱舞', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を三連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.85, seek: 2.7 },
+  konbu:     { name: '昆布巻き', special: 'よろこびの渦潮', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.24, seek: 2.6 },
 };
 export const ORDER = Object.keys(KINDS);
 
