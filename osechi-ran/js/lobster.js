@@ -142,6 +142,22 @@ export function makeLobster({ plated = false } = {}) {
     m.castShadow = true; parent.add(m);
   }
 
+  // the front of the head: a ridged face plate with mouthparts, so it never looks hollow
+  surface(10, 40, (u, v) => {
+    const a = v * Math.PI * 2, r = Math.cos(u * Math.PI / 2), y = Math.sin(a) * ch(1) * r;
+    return V(Math.cos(a) * cw(1) * r, cy(1) + y * (y < 0 ? 0.55 : 1), 1.215 + Math.sin(u * Math.PI / 2) * 0.17);
+  }, (u, v, p) => {
+    const c = mottle('#8a2a16', p);
+    if (Math.abs(p.x) < 0.035) c.lerp(col('#e0713a'), 0.8);
+    if (p.y < cy(1) - 0.05) c.lerp(col('#d9602c'), 0.45);
+    return c;
+  });
+  for (const s of [-1, 1]) {
+    rod(body, [[s * 0.07, 0.66, 1.36], [s * 0.2, 0.55, 1.46], [s * 0.1, 0.42, 1.42]], 0.055, 0.02, '#d9602c', 10);
+    rod(body, [[s * 0.18, 0.68, 1.33], [s * 0.34, 0.55, 1.42], [s * 0.26, 0.4, 1.4]], 0.045, 0.015, '#b5421e', 10);
+    rod(body, [[s * 0.06, 0.88, 1.36], [s * 0.2, 0.82, 1.42], [s * 0.36, 0.86, 1.3]], 0.028, 0.01, '#e8884a', 10);
+  }
+
   // face: eyes on short red stalks under two horns
   for (const s of [-1, 1]) {
     rod(body, [[s * 0.17, 0.92, 1.1], [s * 0.3, 1.03, 1.28]], 0.09, 0.08, '#a62c17', 8);
