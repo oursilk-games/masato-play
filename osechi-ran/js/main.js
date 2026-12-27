@@ -269,7 +269,7 @@ const note = text => { $('o-note').textContent = text; };
 function openOnline(text = '') {
   phase = 'online'; A.bgm(false); show('online'); $('keys').hidden = true;
   $('o-menu').hidden = false; $('o-room').hidden = true; $('o-title').textContent = 'ネット対戦';
-  note(text);
+  note(text); $('o-make').hidden = $('o-code').value.trim().length > 0;
 }
 function quitRoom() {
   timers.splice(0).forEach(clearInterval);
@@ -457,6 +457,10 @@ $('online-open').onclick = () => { A.unlock(); openOnline(); };
 $('o-random').onclick = () => enter('random');
 $('o-create').onclick = () => enter('create');
 $('o-join').onclick = () => enter('join', $('o-code').value);
+// with a friend's word typed in, only joining is offered, so nobody makes a second room by mistake
+const typed = () => { $('o-make').hidden = $('o-code').value.trim().length > 0; };
+$('o-code').oninput = typed;
+$('o-code').onkeydown = e => { if (e.key === 'Enter') enter('join', $('o-code').value); };
 $('o-start').onclick = () => { A.unlock(); A.taiko(); room?.begin?.(); };
 $('o-back').onclick = () => (room ? (quitRoom(), openOnline()) : toTitle());
 $('o-invite').onclick = () => {
@@ -593,7 +597,7 @@ world.resize();
 toTitle();
 // an invitation link lands on the join screen with the code filled in
 const invited = new URLSearchParams(location.search).get('room');
-if (invited) { openOnline('具を変えるなら「もどる」。「入る」で参加します'); $('o-code').value = invited.slice(0, 4).toUpperCase(); }
+if (invited) { openOnline('具を変えるなら「もどる」。「この部屋に入る」で参加します'); $('o-code').value = invited.slice(0, 4).toUpperCase(); typed(); }
 window.__ready = true;
 window.__game = { tick, accel, special, get match() { return match; }, get phase() { return phase; } };
 requestAnimationFrame(frame);
