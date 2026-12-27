@@ -1,13 +1,13 @@
 // Battle rules only: no rendering, so balance can be tested in Node.
 export const HALF = 4.5;          // half width of the box
-export const ESCAPE_SPEED = 10;  // hitting a wall faster than this = ring out
+export const ESCAPE_SPEED = 20;  // hitting a wall faster than this = ring out
 export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
   ebi:      { name: '海老',   special: '腰曲がり突進', desc: '一直線に突っ込む。外すと自分が危ない', r: 0.68, mass: 1.3,  drain: 1.5, seek: 3.2 },
-  kuromame: { name: '黒豆',   special: 'まめ分身',     desc: '三粒に増えて、まめに働く',         r: 0.62, mass: 1.34, drain: 1.2, seek: 2.6 },
+  kuromame: { name: '黒豆',   special: 'まめ分身',     desc: '三粒に増えて、まめに働く',         r: 0.62, mass: 1.65, drain: 1.2, seek: 2.6 },
   kamaboko: { name: '蒲鉾',   special: 'ぷるん返し',   desc: '当たってきた相手をはじき返す',     r: 0.70, mass: 1.32, drain: 1.55, seek: 2.4 },
-  datemaki: { name: '伊達巻', special: '大回転',       desc: '回転を取り戻して、太くなる',       r: 0.72, mass: 1.18, drain: 1.8, seek: 2.3 },
+  datemaki: { name: '伊達巻', special: '大回転',       desc: '回転を取り戻して、太くなる',       r: 0.72, mass: 1.4, drain: 1.7, seek: 2.3 },
 };
 export const ORDER = ['ebi', 'kuromame', 'kamaboko', 'datemaki'];
 
@@ -21,7 +21,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random) {
       id: i, kind, isPlayer: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
       r: k.r, mass: k.mass * boost, drain: k.drain / boost, seek: k.seek * boost,
-      spin: 100, gauge: 20, alive: true,
+      spin: 100, gauge: 20, alive: true, y: 0, vy: 0,
       dash: 0, guard: 0, big: 0, life: 0, think: rand() * 1.5,
     };
   });
@@ -97,10 +97,12 @@ function collide(m, a, b) {
   const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
   if (closing <= 0) return;
   // Spinning bodies kick each other harder than plain billiard balls.
-  const kick = closing * 1.25 + 1.3 + (a.spin + b.spin) / 110;
+  const kick = closing * 1.7 + 6.5 + (a.spin + b.spin) / 60;
   const total = a.mass + b.mass;
   const push = (f, other, sign) => {
     let k = kick * other.mass / total;
+    if (f.big > 0) k *= 0.65;            // too big to be thrown far
+    if (other.big > 0) k *= 1.2;
     if (other.guard > 0) k *= 2.0;
     if (other.dash > 0) k *= 2.1;
     if (f.guard > 0 || f.dash > 0) k *= 0.3;
@@ -108,6 +110,8 @@ function collide(m, a, b) {
     f.vz += sign * nz * k + sign * nx * 0.7;
     if (f.guard <= 0 && f.dash <= 0) f.spin -= (0.8 + closing * 0.4) * other.mass / f.mass * (other.dash > 0 ? 1.7 : 1);
     f.gauge = Math.min(100, f.gauge + 9);
+    // knocked into the air: the harder the hit, the higher the flight
+    if (f.guard <= 0 && f.dash <= 0 && f.y <= 0.05) f.vy = Math.min(9, 2 + k * 0.42);
   };
   push(a, b, -1); push(b, a, 1);
   m.events.push({ type: 'hit', x: a.x + nx * radius(a), z: a.z + nz * radius(a), power: closing, a, b });
@@ -167,18 +171,27 @@ export function step(m, dt) {
       const dx = m.steer.x - f.x, dz = m.steer.z - f.z, d = len(dx, dz);
       if (d > 0.2) { ax += dx / d * 8; az += dz / d * 8; }
     }
-    const damp = Math.exp(-(f.dash > 0 ? 0.3 : 0.65) * dt);
+    const air = f.y > 0.05 || f.vy > 0;
+    if (air) { ax = 0; az = 0; }
+    const damp = Math.exp(-(air || f.dash > 0 ? 0.25 : 1.1) * dt);
     f.vx = (f.vx + ax * dt) * damp; f.vz = (f.vz + az * dt) * damp;
     const sp = len(f.vx, f.vz);
-    if (sp > 14) { f.vx *= 14 / sp; f.vz *= 14 / sp; }
+    if (sp > 22) { f.vx *= 22 / sp; f.vz *= 22 / sp; }
+    if (air) {
+      f.vy -= 24 * dt; f.y += f.vy * dt;
+      if (f.y <= 0) {
+        f.y = 0; f.vy = f.vy < -5 ? -f.vy * 0.4 : 0;  // bounce once or twice
+        m.events.push({ type: 'land', x: f.x, z: f.z });
+      }
+    }
     f.x += f.vx * dt; f.z += f.vz * dt;
 
     const lim = HALF - radius(f);
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) {
       if (Math.abs(f[p]) <= lim || f[p] * f[v] <= 0) continue;
-      const limit = (f.guard > 0 ? 99 : f.dash > 0 ? 12.2 : ESCAPE_SPEED) * (sudden ? 0.75 : 1);
+      const limit = (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? 0.75 : 1);
       if (Math.abs(f[v]) > limit) { eliminate(m, f, 'ringout'); break; }
-      f[p] = Math.sign(f[p]) * lim; f[v] *= -0.8; f.spin -= 0.8;
+      f[p] = Math.sign(f[p]) * lim; f[v] *= -0.92; f.spin -= 0.5;
     }
     if (f.alive && f.spin <= 0) eliminate(m, f, 'stop');
   }

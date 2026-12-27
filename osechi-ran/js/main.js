@@ -74,12 +74,14 @@ function updateCount() {
 
 const falling = [];
 function handle(e) {
-  if (e.type === 'hit') {
+  if (e.type === 'land') {
+    world.burst(e.x, 0.1, e.z, 8, 2, '#ffb060'); A.taiko(0.25);
+  } else if (e.type === 'hit') {
     const big = e.power > 6.5;
     tally.hits++;
     world.burst(e.x, 0.5, e.z, Math.min(50, 6 + e.power * 4), 2 + e.power * 0.5, big ? '#fff2b0' : '#ff9a3c');
     A.clash(e.power);
-    if (e.a.isPlayer || e.b.isPlayer || big) world.shake(Math.min(0.5, e.power * 0.035));
+    if (e.a.isPlayer || e.b.isPlayer || big) world.shake(Math.min(0.8, 0.12 + e.power * 0.05));
     if (big && popT <= 0) { tally.big++; freeze = 0.08; excited = 0.8; pop(e.power > 9 ? '超激突' : '大激突'); }
   } else if (e.type === 'special') {
     A.special();
@@ -208,7 +210,8 @@ function pose(dt) {
       u.tilt.rotation.set(Math.sin(time * 9 + i) * wobble + f.vz * 0.02, 0, Math.cos(time * 9 + i) * wobble - f.vx * 0.02);
       const squash = Math.sin(time * 14 + i * 2) * 0.025;
       u.tilt.scale.set(1 + squash, 1 - squash, 1 + squash);
-      obj.position.set(f.x, 0, f.z);
+      obj.position.set(f.x, f.y, f.z);
+      u.ring.position.y = 0.06 - f.y / obj.scale.y;  // the spin mark stays on the floor
       const size = (f.clone ? 0.68 : 1) * (f.big > 0 ? 1.3 : 1);
       obj.scale.setScalar(obj.scale.x + (size - obj.scale.x) * Math.min(1, dt * 10));
       u.ring.material.opacity = phase === 'fight' ? f.spin / 100 : 0.15;
