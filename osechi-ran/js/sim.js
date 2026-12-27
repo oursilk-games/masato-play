@@ -54,7 +54,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: [0, 1, 2].map(() => ({ state: 'idle', t: 0, x: 0, z: 0 })), hashiWait: rig.hashi ? 2 : 9 + rand() * 4, hashiSkip: rig.hashi,
     steer: null, shots: [], bolts: [],
-    raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: rig.boss ? 0.5 : 3 + rand() * 2, x: 0, z: 0, vx: 0, vz: 0 },
+    raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 0, x: 0, z: 0, vx: 0, vz: 0 },
   };
 }
 
@@ -293,7 +293,7 @@ function collide(m, a, b) {
   m.events.push({ type: 'hit', x: a.x + nx * radius(a), z: a.z + nz * radius(a), power: closing, a, b });
 }
 
-// A giant Ise lobster drops in as a rare raid: everyone stops fighting and takes it on together.
+// A giant Ise lobster drops in the moment a rare raid match starts: everyone takes it on together.
 export const BOSS_R = 1.5;
 export const BOSS_HP = 460;
 export const rig = { boss: false, hashi: 0 };  // for the owner's test matches: force the raid, or skip ahead for chopsticks
@@ -324,7 +324,7 @@ function stepBoss(m, dt) {
     m.events.push({ type: 'boss-land', x: b.x, z: b.z });
   } else if (b.state === 'roar') {
     if (b.t > 0) return;
-    b.state = 'rampage'; b.t = 18;
+    b.state = 'rampage'; b.t = 35;
     m.events.push({ type: 'boss-fight' });
   } else if (b.state === 'rampage') {
     let prey = null, bd = Infinity;
