@@ -12,7 +12,7 @@ export const KINDS = {
   datemaki:  { name: '伊達巻',   special: '知恵巻きの旋風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 2.19, seek: 2.3 },
   gomame:    { name: 'ごまめ',   special: '豊作の連撃', luck: '五穀豊穣',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.10, seek: 3.0 },
   kinton:    { name: '栗きんとん', special: '黄金の隕石', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.37, seek: 2.4 },
-  kazunoko:  { name: '数の子',   special: '子だくさんの乱舞', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を三連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.86, seek: 2.7 },
+  kazunoko:  { name: '数の子',   special: '子だくさんの乱舞', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を二連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.86, seek: 2.7 },
   konbu:     { name: '昆布巻き', special: 'よろこびの渦潮', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.41, seek: 2.6 },
   tai:       { name: '鯛',       special: 'おめでたの祝砲', luck: 'めでたさ',   color: '#ff5468', desc: '特大の祝い玉で相手を撃ち抜く',     r: 0.72, mass: 1.91, seek: 2.5 },
   renkon:    { name: 'れんこん', special: '見通しの落雷',   luck: '先の見通し', color: '#6fd8ff', desc: '相手の頭上に雷を落とす',           r: 0.70, mass: 1.42, seek: 2.6 },
@@ -136,7 +136,7 @@ export function useSpecial(m, f) {
     f.slam = true; f.guard = 1.6; f.y = 0.06; f.vy = 11.4;
     if (foe) { f.vx = (foe.x - f.x) / air * 1.1; f.vz = (foe.z - f.z) / air * 1.1; }
   } else if (f.kind === 'kazunoko') {
-    f.volley = 3; f.volleyWait = 0; f.guard = 1.4;
+    f.volley = 2; f.volleyWait = 0; f.guard = 1.4;
   } else if (f.kind === 'tai') {
     f.guard = 1;
     for (const o of m.fighters) {
