@@ -16,11 +16,17 @@ try {
 } catch { /* system mincho is fine */ }
 
 const world = createScene(canvas);
+// mouse and keyboard machines get the key list on screen
+const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
+document.body.classList.toggle('pc', isPC);
 let phase = 'title', pick = 0, round = 1, match = null, meshes = [], drag = null;
 let time = 0, freeze = 0, slow = 0, focus = null, overAt = 0, excited = 0, captionT = 0, popT = 0;
 let tally = { hits: 0, big: 0 }, resultText = '', countdown = 0, said = 4;
 
-const show = name => { for (const id of ['title', 'hud', 'result']) $(id).hidden = id !== name; };
+const show = name => {
+  for (const id of ['title', 'hud', 'result']) $(id).hidden = id !== name;
+  $('keys').hidden = !isPC || name === 'result';
+};
 const caption = (html, sec = 1.8) => { $('caption').innerHTML = html; $('caption').style.opacity = 1; captionT = sec; };
 function pop(text) {
   const p = $('pop'); p.textContent = text; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); popT = 0.9;
@@ -186,7 +192,7 @@ addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'Space') doJump();
-  if (e.code === 'KeyJ' || e.code === 'Enter') doDash();
+  if (e.code === 'KeyE' || e.code === 'KeyJ' || e.code === 'Enter') doDash();
   if (e.code === 'KeyK' || e.code === 'ShiftLeft') special();
 });
 addEventListener('keyup', e => keys.delete(e.code));
