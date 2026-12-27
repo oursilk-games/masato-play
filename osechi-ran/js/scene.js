@@ -165,7 +165,7 @@ function onlooker({ kimono, obi, hair, x, z, size, man, bun, tails, balding }) {
   g.rotation.y = Math.atan2(-x, -z);  // facing the box
   const cloth = mat(kimono, { roughness: 0.9 }), sash = mat(obi, { roughness: 0.6 }), white = mat('#ece4d4', { roughness: 0.85 });
   const skin = mat('#eab896', { roughness: 0.6, emissive: '#4a2618' }), locks = mat(hair, { roughness: 0.8 }), lip = mat(man ? '#9a5a4c' : '#a8342e', { roughness: 0.4 });
-  const eye = mat('#efe9e0', { roughness: 0.25, emissive: '#3a3430' }), dark = mat('#140a06', { roughness: 0.2 });
+  const eye = mat('#ffffff', { roughness: 0.25, emissive: '#b8b2aa' }), dark = mat('#140a06', { roughness: 0.2 });
   const wide = man ? 1.1 : 0.94;
 
   const torso = new THREE.Group(); g.add(torso);
@@ -204,8 +204,8 @@ function onlooker({ kimono, obi, hair, x, z, size, man, bun, tails, balding }) {
   for (const s of [-1, 1]) ball(head, skin, 0.045, s * 0.055, -0.14, 0.6);
   const pupils = [];
   for (const s of [-1, 1]) {
-    ball(head, eye, 0.095, s * 0.2, 0.05, 0.505, 1.15, 0.65, 0.7);  // blank white eyes
-    tube(head, dark, [[s * 0.09, 0.07, 0.55], [s * 0.2, 0.115, 0.58], [s * 0.31, 0.07, 0.52]], 0.014);  // upper lid
+    ball(head, eye, 0.12, s * 0.2, 0.05, 0.5, 1.15, 0.8, 0.7);  // blank white eyes
+    tube(head, dark, [[s * 0.07, 0.09, 0.565], [s * 0.2, 0.16, 0.595], [s * 0.34, 0.09, 0.525]], 0.014);  // upper lid
     tube(head, locks, [[s * 0.07, 0.19, 0.57], [s * 0.2, 0.235, 0.57], [s * 0.34, 0.19, 0.5]], man ? 0.028 : 0.017);
   }
   const mouth = new THREE.Group(); mouth.position.set(0, -0.3, 0.5); head.add(mouth);
