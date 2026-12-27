@@ -12,7 +12,7 @@ const store = {
 
 // wait briefly for the brush font so canvas textures use it
 try {
-  await Promise.race([document.fonts.load('800 100px "Shippori Mincho B1"', '寿正月大戦極福春謹賀新年迎'), new Promise(r => setTimeout(r, 2500))]);
+  await Promise.race([document.fonts.load('800 100px "Shippori Mincho B1"', '寿正月大戦福春謹賀新年迎'), new Promise(r => setTimeout(r, 2500))]);
 } catch { /* system mincho is fine */ }
 
 const world = createScene(canvas);
@@ -57,7 +57,7 @@ function toTitle() {
   phase = 'title'; round = 1; A.bgm(false); newMatch(); show('title');
   const k = S.KINDS[S.ORDER[pick]];
   $('name').textContent = k.name;
-  $('skill').innerHTML = `必殺「${k.special}」<br>${k.desc}`;
+  $('skill').innerHTML = `ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}`;
   $('best').textContent = store.get() ? `最高 ${store.get()}連勝` : '最後の一つになれば勝ち';
 }
 function toAim() {
@@ -83,7 +83,9 @@ function flash() { const f = $('flash'); f.classList.remove('go'); void f.offset
 function cutIn(kind, mine) {
   const c = $('cutin');
   c.querySelector('b').textContent = kind.special;
-  c.querySelector('small').textContent = kind.name;
+  c.querySelector('small').textContent = `${kind.name}のご利益「${kind.luck}」`;
+  // long names shrink to stay on one line
+  c.querySelector('b').style.fontSize = Math.min(46, stage.clientWidth * 0.9 / (kind.special.length * 1.1)) + 'px';
   c.style.setProperty('--c', kind.color);
   c.classList.remove('go', 'mine'); void c.offsetWidth;
   c.classList.add('go'); c.classList.toggle('mine', mine);
@@ -181,8 +183,8 @@ function showResult() {
     $('again').textContent = 'もう一番';
   }
   $('stats').textContent = `激突 ${tally.hits}回　大激突 ${tally.big}回　最高 ${store.get()}連勝`;
-  resultText = `正月大戦 極：${me}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
-  $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #正月大戦極');
+  resultText = `正月大戦：${me}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
+  $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #正月大戦');
   $('copy').textContent = '結果をコピー';
   match.won = won;
 }
