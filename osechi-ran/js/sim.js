@@ -2,6 +2,7 @@
 export const HALF = 4.5;          // half width of the box
 export const ESCAPE_SPEED = 27;  // hitting a wall faster than this = ring out
 export const BOOST_MAX = 50;     // percent
+export const BOSS_ODDS = 1 / 60;  // how often the Ise lobster crashes a match
 export const FADE_EVERY = 0.3;   // CPUs: boost drops 1% this often between taps
 export const LET_GO = 0.25;      // a person's taps closer than this count as still tapping
 export const LET_GO_RATE = 20;   // then boost drains by this much a second (15% after one idle second)
@@ -53,7 +54,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: { state: 'idle', t: 9 + rand() * 4, x: 0, z: 0 },
     steer: null, shots: [], bolts: [],
-    boss: { state: 'wait', t: 4 + rand() * 3, x: 0, z: 0, vx: 0, vz: 0 },
+    boss: { state: rand() < BOSS_ODDS ? 'wait' : 'gone', t: 3 + rand() * 2, x: 0, z: 0, vx: 0, vz: 0 },
   };
 }
 
@@ -296,7 +297,7 @@ function stepBoss(m, dt) {
   } else if (b.state === 'warn') {
     if (b.t > 0) return;
     blast(m, b.x, b.z, -1, 2.8, 22);
-    b.state = 'rampage'; b.t = 7; b.vx = b.vz = 0;
+    b.state = 'rampage'; b.t = 12; b.vx = b.vz = 0;
     m.events.push({ type: 'boss-land', x: b.x, z: b.z });
   } else if (b.state === 'rampage') {
     let prey = null, bd = Infinity;
