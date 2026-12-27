@@ -449,7 +449,7 @@ export function createScene(canvas) {
     else addFx(pillarGeo, color, x, 3, z, 0.7, t => [size * 0.35 * (1 - t * 0.7), 6, size * 0.35 * (1 - t * 0.7)]);
   };
   // thrown roe
-  const pipMat = new THREE.MeshBasicMaterial({ color: '#ffe680' }), pipGeo = new THREE.SphereGeometry(0.14, 10, 8), pips = [];
+  const pipMat = new THREE.MeshBasicMaterial({ color: '#ffe680' }), pipGeo = new THREE.SphereGeometry(0.22, 10, 8), pips = [];
   const setShots = shots => {
     while (pips.length < shots.length) { const o = new THREE.Mesh(pipGeo, pipMat); scene.add(o); pips.push(o); }
     pips.forEach((o, i) => { o.visible = i < shots.length; if (o.visible) o.position.set(shots[i].x, 0.45, shots[i].z); });

@@ -131,7 +131,11 @@ function handle(e) {
     A.boom(); world.fx('ball', e.x, e.z, '#3fe0a0', 2); world.fx('ring', e.x, e.z, '#b8ffe0', 2.2);
     world.burst(e.x, 0.5, e.z, 180, 11, '#7dffc4'); world.shake(0.9); freeze = 0.1;
   } else if (e.type === 'pip') {
-    A.hop(); world.burst(e.x, 0.4, e.z, 14, 3, '#fff27a');
+    A.boom(); freeze = 0.06; world.shake(0.7); pop('命中！');
+    world.burst(e.x, 0.5, e.z, 60, 8, '#ffe95a');
+    world.fx('ball', e.x, e.z, '#ffd21f', 0.9); world.fx('ring', e.x, e.z, '#fff27a', 1.1);
+  } else if (e.type === 'volley') {
+    A.whoosh(); A.taiko(0.6); world.fx('ring', e.x, e.z, '#fff27a', 1.6); world.burst(e.x, 0.5, e.z, 40, 7, '#fff27a');
   } else if (e.type === 'warn') {
     A.warn(); caption('箸が、来る。<br><small>連打で逃げろ</small>', 1.6);
   } else if (e.type === 'miss') {

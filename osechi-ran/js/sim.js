@@ -6,14 +6,14 @@ export const FADE_EVERY = 0.3;   // no tap for this long: boost drops 1%
 export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
-  ebi:       { name: '海老',     special: '腰曲がり大突進', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.35, seek: 3.2 },
-  kuromame:  { name: '黒豆',     special: 'まめ爆弾',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 1.93, seek: 2.6 },
-  kamaboko:  { name: '蒲鉾',     special: 'ぷるん大波',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.35, seek: 2.4 },
-  datemaki:  { name: '伊達巻',   special: '大回転旋風',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.87, seek: 2.3 },
-  gomame:    { name: 'ごまめ',   special: '田作り三連撃',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.05, seek: 3.0 },
-  kinton:    { name: '栗きんとん', special: '黄金の栗落とし', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.33, seek: 2.4 },
-  kazunoko:  { name: '数の子',   special: '子だくさん花火', color: '#fff27a', desc: '粒を全方位にまき散らす',             r: 0.68, mass: 1.96, seek: 2.7 },
-  konbu:     { name: '昆布巻き', special: 'よろこぶ大渦',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.18, seek: 2.6 },
+  ebi:       { name: '海老',     special: '腰曲がり大突進', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.37, seek: 3.2 },
+  kuromame:  { name: '黒豆',     special: 'まめ爆弾',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.01, seek: 2.6 },
+  kamaboko:  { name: '蒲鉾',     special: 'ぷるん大波',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.45, seek: 2.4 },
+  datemaki:  { name: '伊達巻',   special: '大回転旋風',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.94, seek: 2.3 },
+  gomame:    { name: 'ごまめ',   special: '田作り三連撃',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.06, seek: 3.0 },
+  kinton:    { name: '栗きんとん', special: '黄金の栗落とし', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.32, seek: 2.4 },
+  kazunoko:  { name: '数の子',   special: '子だくさん花火', color: '#fff27a', desc: '黄金の粒を三連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.85, seek: 2.7 },
+  konbu:     { name: '昆布巻き', special: 'よろこぶ大渦',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.24, seek: 2.6 },
 };
 export const ORDER = Object.keys(KINDS);
 
@@ -27,7 +27,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random) {
     return {
       id: i, kind, isPlayer: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
-      r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, vortex: 0,
+      r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0,
       spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
       dash: 0, guard: 0, big: 0, life: 0, think: rand() * 1.5,
     };
@@ -84,7 +84,7 @@ function blast(m, x, z, owner, radiusOf, speed) {
     if (d > radiusOf + radius(f)) continue;
     const k = speed / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
     f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
-    f.dash = 0; f.combo = 0; f.slam = false;
+    f.dash = 0; f.combo = 0; f.volley = 0; f.slam = false;
   }
 }
 
@@ -121,10 +121,7 @@ export function useSpecial(m, f) {
     f.slam = true; f.guard = 1.6; f.y = 0.06; f.vy = 11.4;
     if (foe) { f.vx = (foe.x - f.x) / air * 1.1; f.vz = (foe.z - f.z) / air * 1.1; }
   } else if (f.kind === 'kazunoko') {
-    for (let i = 0; i < 20; i++) {
-      const a = i / 20 * Math.PI * 2;
-      m.shots.push({ x: f.x, z: f.z, vx: Math.cos(a) * 9, vz: Math.sin(a) * 9, owner: f.owner, life: 0.8 });
-    }
+    f.volley = 3; f.volleyWait = 0; f.guard = 1.4;
   } else if (f.kind === 'konbu') {
     f.vortex = 1.3; f.guard = 1.3;
   }
@@ -141,6 +138,17 @@ function stepSpecials(m, dt) {
       if (f.comboWait <= 0) {
         f.combo--; f.comboWait = 0.42; lunge(m, f, 15, 0.3);
         m.events.push({ type: 'strike', f, x: f.x, z: f.z });
+      }
+    }
+    if (f.volley > 0) {
+      f.volleyWait -= dt;
+      if (f.volleyWait <= 0) {
+        f.volley--; f.volleyWait = 0.4;
+        const shoot = a => m.shots.push({ x: f.x, z: f.z, vx: Math.cos(a) * 9, vz: Math.sin(a) * 9, owner: f.owner, life: 1.1 });
+        for (let i = 0; i < 18; i++) shoot(i / 18 * Math.PI * 2 + f.volley * 0.12);
+        // and some straight at every rival
+        for (const o of m.fighters) if (o.alive && !o.clone && o.owner !== f.owner) shoot(Math.atan2(o.z - f.z, o.x - f.x));
+        m.events.push({ type: 'volley', x: f.x, z: f.z });
       }
     }
     if (f.vortex > 0) {
@@ -161,9 +169,9 @@ function stepSpecials(m, dt) {
     if (Math.abs(s.x) > HALF || Math.abs(s.z) > HALF) s.life = 0;
     for (const f of m.fighters) {
       if (s.life <= 0 || !f.alive || f.owner === s.owner || f.y > 0.8) continue;
-      if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.14) continue;
-      const k = 17 / Math.sqrt(f.mass) * (f.guard > 0 ? 0.2 : 1);
-      f.vx += s.vx / 9 * k; f.vz += s.vz / 9 * k; f.vy = 4; f.y = Math.max(f.y, 0.06); s.life = 0;
+      if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22) continue;
+      const k = 24 / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
+      f.vx = s.vx / 9 * k; f.vz = s.vz / 9 * k; f.vy = 6; f.y = Math.max(f.y, 0.06); s.life = 0;
       m.events.push({ type: 'pip', x: s.x, z: s.z });
     }
   }
