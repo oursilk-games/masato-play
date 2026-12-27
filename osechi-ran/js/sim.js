@@ -2,7 +2,9 @@
 export const HALF = 4.5;          // half width of the box
 export const ESCAPE_SPEED = 27;  // hitting a wall faster than this = ring out
 export const BOOST_MAX = 50;     // percent
-export const FADE_EVERY = 0.3;   // no tap for this long: boost drops 1%
+export const FADE_EVERY = 0.3;   // CPUs: boost drops 1% this often between taps
+export const LET_GO = 0.25;      // a person's taps closer than this count as still tapping
+export const LET_GO_RATE = 20;   // then boost drains by this much a second (15% after one idle second)
 export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
@@ -279,9 +281,12 @@ function collide(m, a, b) {
   m.events.push({ type: 'hit', x: a.x + nx * radius(a), z: a.z + nz * radius(a), power: closing, a, b });
 }
 
+const BUSY_HASHI = 20;  // seconds; after this the chopsticks come far more often
+
 function stepHashi(m, dt) {
   const h = m.hashi;
   h.t -= dt;
+  if (h.state === 'idle' && m.time > BUSY_HASHI) h.t = Math.min(h.t, 3);
   if (h.state === 'idle') {
     if (h.t > 0) return;
     const alive = real(m);
@@ -306,7 +311,7 @@ function stepHashi(m, dt) {
     else m.events.push({ type: 'miss' });
     h.state = 'leave'; h.t = 1.0; h.caught = caught;
   } else if (h.t <= 0) {
-    h.state = 'idle'; h.t = 8 + m.rand() * 5; h.caught = null;
+    h.state = 'idle'; h.t = m.time > BUSY_HASHI ? 1.5 + m.rand() * 1.5 : 8 + m.rand() * 5; h.caught = null;
   }
 }
 
@@ -349,7 +354,10 @@ export function step(m, dt) {
         } else m.events.push({ type: 'land', x: f.x, z: f.z });
       }
     }
-    for (f.idle += dt; f.idle >= FADE_EVERY; f.idle -= FADE_EVERY) f.boost = Math.max(0, f.boost - 1);
+    if (m.online ? f.human : f.isPlayer) {
+      f.idle += dt;
+      if (f.idle > LET_GO) f.boost = Math.max(0, f.boost - LET_GO_RATE * Math.min(dt, f.idle - LET_GO));
+    } else for (f.idle += dt; f.idle >= FADE_EVERY; f.idle -= FADE_EVERY) f.boost = Math.max(0, f.boost - 1);
     const fast = 1 + f.boost / 100;
     f.x += f.vx * dt * fast; f.z += f.vz * dt * fast;
 

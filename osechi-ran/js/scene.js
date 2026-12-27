@@ -1,5 +1,6 @@
 // The dim New Year parlour: lacquer box, lanterns, shoji, onlookers, fighters.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -118,39 +119,117 @@ function scroll(text) {
   return new THREE.Mesh(new THREE.PlaneGeometry(1.25, 5), mat('#ffffff', { map: tex }));
 }
 
-function family({ kimono, hair, at: [x, z], size, glasses, bun, tails }) {
-  const g = onlooker(kimono, hair, x, z), head = g.userData.head;
-  g.position.y = -2.3; g.scale.setScalar(size);
-  g.rotation.y = Math.atan2(-x, -z);  // facing the box
-  const locks = mat(hair, { roughness: 0.5 }), rim = mat('#b08a4a', { roughness: 0.3 });
-  if (bun) mesh(new THREE.SphereGeometry(0.42, 20, 14), locks, 0, 0.85, -0.45, head);
-  if (tails) for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.34, 18, 12), locks, s * 0.92, 0.2, -0.1, head);
-  if (glasses) for (const s of [-1, 1]) mesh(new THREE.TorusGeometry(0.21, 0.025, 8, 24), rim, s * 0.27, 0.05, 0.8, head, false);
+// The family round the table: kimono, shoulders, elbows, hands on the edge, and real faces.
+const UP = V(0, 1, 0);
+function limb(parent, material, a, b, ra, rb) {
+  const d = V().subVectors(b, a), m = mesh(new THREE.CylinderGeometry(rb, ra, d.length(), 14, 1, true), material, 0, 0, 0, parent, false);
+  m.position.addVectors(a, b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.normalize());
+  mesh(new THREE.SphereGeometry(ra, 14, 10), material, a.x, a.y, a.z, parent, false);
+  mesh(new THREE.SphereGeometry(rb, 14, 10), material, b.x, b.y, b.z, parent, false);
+}
+const ball = (parent, material, r, x, y, z, sx = 1, sy = 1, sz = 1) => {
+  const m = mesh(new THREE.SphereGeometry(r, 24, 18), material, x, y, z, parent, false);
+  m.scale.set(sx, sy, sz); return m;
+};
+const tube = (parent, material, pts, r) =>
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), 20, r, 8), material, 0, 0, 0, parent, false);
+// one draw call per material, however many pieces a person is built from
+function weld(group) {
+  const by = new Map();
+  for (const m of [...group.children]) {
+    if (!m.isMesh || m.userData.moves) continue;
+    m.updateMatrix();
+    const g = m.geometry.clone().applyMatrix4(m.matrix);
+    if (!by.has(m.material)) by.set(m.material, []);
+    by.get(m.material).push(g); group.remove(m);
+  }
+  for (const [material, list] of by) mesh(mergeGeometries(list), material, 0, 0, 0, group, false);
+}
+
+function family({ kimono, obi, hair, at: [x, z], size, man, glasses, bun, tails, balding }) {
+  const g = onlooker({ kimono, obi, hair, x, z, size, man, bun, tails, balding });
+  const head = g.userData.head;
+  if (glasses) {
+    const rim = mat('#b08a4a', { roughness: 0.3, metalness: 0.6 });
+    for (const s of [-1, 1]) mesh(new THREE.TorusGeometry(0.16, 0.016, 8, 28), rim, s * 0.2, 0.04, 0.585, head, false);
+    tube(head, rim, [[-0.05, 0.07, 0.59], [0, 0.1, 0.61], [0.05, 0.07, 0.59]], 0.014);
+    for (const s of [-1, 1]) tube(head, rim, [[s * 0.36, 0.05, 0.57], [s * 0.52, 0.06, 0.3], [s * 0.53, 0.02, -0.02]], 0.014);
+  }
+  weld(head);
   return g;
 }
 
 // Silent relatives around the table, watching a little too closely.
-function onlooker(kimono, hair, x, z) {
-  const g = new THREE.Group(); g.position.set(x, -1.2, z);
-  const body = mesh(new THREE.CylinderGeometry(0.75, 1.5, 3.2, 24), mat(kimono), 0, 1.6, 0, g);
-  mesh(new THREE.SphereGeometry(0.75, 24, 16), mat(kimono), 0, 3.15, 0, g).scale.set(1.25, 0.6, 0.9);
-  const head = new THREE.Group(); head.position.set(0, 4.25, 0.15); g.add(head);
-  const skin = mat('#c9966f', { roughness: 0.6 });
-  mesh(new THREE.SphereGeometry(0.8, 32, 24), skin, 0, 0, 0, head).scale.set(0.92, 1.08, 0.92);
-  const top = mesh(new THREE.SphereGeometry(0.85, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(hair, { roughness: 0.5 }), 0, 0.08, -0.06, head);
-  top.scale.set(0.98, 1.1, 1); top.rotation.x = -0.45;
-  const white = mat('#e8ded0', { roughness: 0.2 }), black = mat('#050302', { roughness: 0.1 });
+function onlooker({ kimono, obi, hair, x, z, size, man, bun, tails, balding }) {
+  const g = new THREE.Group(); g.position.set(x, -1.75, z); g.scale.setScalar(size);
+  g.rotation.y = Math.atan2(-x, -z);  // facing the box
+  const cloth = mat(kimono, { roughness: 0.9 }), sash = mat(obi, { roughness: 0.6 }), white = mat('#ece4d4', { roughness: 0.85 });
+  const skin = mat('#eab896', { roughness: 0.6, emissive: '#4a2618' }), locks = mat(hair, { roughness: 0.8 }), lip = mat(man ? '#9a5a4c' : '#a8342e', { roughness: 0.4 });
+  const eye = mat('#efe9e0', { roughness: 0.25, emissive: '#3a3430' }), dark = mat('#140a06', { roughness: 0.2 });
+  const wide = man ? 1.1 : 0.94;
+
+  const torso = new THREE.Group(); g.add(torso);
+  const profile = [[0.001, 0.1], [0.92, 0.1], [0.86, 0.9], [0.68, 1.95], [0.74, 2.45], [0.9, 2.95], [0.9, 3.2], [0.66, 3.4], [0.3, 3.5], [0.001, 3.52]];
+  mesh(new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 28), cloth, 0, 0, 0, torso, false).scale.set(wide, 1, 0.62);
+  mesh(new THREE.CylinderGeometry(0.74, 0.74, man ? 0.3 : 0.55, 28), sash, 0, man ? 1.8 : 2.1, 0, torso, false).scale.set(wide, 1, 0.66);
+  // crossed collar, white under-collar showing
+  for (const s of [1, -1]) {
+    const lift = s > 0 ? 0 : 0.025;  // left front lies over the right
+    tube(torso, white, [[s * 0.25, 3.56, 0.22], [s * 0.19, 3.2, 0.57 + lift], [0, 2.85, 0.6 + lift], [-s * 0.3, 2.4, 0.52 + lift]], 0.055);
+    tube(torso, sash, [[s * 0.37, 3.5, 0.24], [s * 0.3, 3.15, 0.57 + lift], [s * 0.08, 2.8, 0.62 + lift], [-s * 0.2, 2.4, 0.55 + lift]], 0.045);
+  }
+  // arms reach forward and rest their hands on the table edge
+  const past = Math.max((Math.abs(x) - 7.25) * Math.hypot(x, z) / (Math.abs(x) || 1), (Math.abs(z) - 7.25) * Math.hypot(x, z) / (Math.abs(z) || 1));
+  const reach = Math.min(1.7, Math.max(0.95, past / size + 0.35)), top = 1.05 / size + 0.16;  // table top is at -0.7
+  for (const s of [-1, 1]) {
+    const shoulder = V(s * 0.78 * wide, 3.08, 0), elbow = V(s * 1.12 * wide, 2.0, 0.3), cuff = V(s * 0.72, top + 0.14, reach * 0.66), wrist = V(s * 0.48, top + 0.04, reach - 0.2);
+    limb(torso, cloth, shoulder, elbow, 0.27, 0.25);
+    limb(torso, cloth, elbow, cuff, 0.25, 0.22);
+    limb(torso, skin, cuff, wrist, 0.13, 0.1);
+    ball(torso, skin, 0.15, s * 0.46, top, reach - 0.06, 1, 0.5, 1.15);
+    for (let i = 0; i < 4; i++) {
+      const fx = s * (0.36 + i * 0.07);
+      limb(torso, skin, V(fx, top, reach), V(fx - s * 0.03, top - 0.03, reach + 0.21 - Math.abs(i - 1.5) * 0.03), 0.038, 0.031);
+    }
+    limb(torso, skin, V(s * 0.36, top, reach - 0.1), V(s * 0.24, top - 0.03, reach + 0.04), 0.045, 0.035);
+  }
+  limb(torso, skin, V(0, 3.35, 0.02), V(0, 3.85, 0.08), 0.22, 0.2);
+  weld(torso);
+
+  const head = new THREE.Group(); head.position.set(0, 4.22, 0.12); g.add(head);
+  ball(head, skin, 0.6, 0, 0.04, 0, 0.91, 1.05, 0.95);
+  ball(head, skin, 0.42, 0, -0.23, 0.1, man ? 1.05 : 0.94, 0.88, 1);  // jaw and chin
+  for (const s of [-1, 1]) ball(head, skin, 0.13, s * 0.55, -0.02, -0.03, 0.45, 1.1, 0.8);  // ears
+  limb(head, skin, V(0, 0.08, 0.55), V(0, -0.13, 0.65), 0.035, 0.065);
+  for (const s of [-1, 1]) ball(head, skin, 0.045, s * 0.055, -0.14, 0.6);
   const pupils = [];
   for (const s of [-1, 1]) {
-    mesh(new THREE.SphereGeometry(0.14, 16, 12), white, s * 0.27, 0.05, 0.66, head, false).scale.set(1, 0.7, 0.6);
-    pupils.push(mesh(new THREE.SphereGeometry(0.052, 10, 8), black, s * 0.27, 0.05, 0.755, head, false));
-    const brow = mesh(new THREE.BoxGeometry(0.3, 0.045, 0.05), mat(hair), s * 0.28, 0.27, 0.73, head, false);
-    brow.rotation.z = s * 0.12;
+    ball(head, eye, 0.085, s * 0.2, 0.05, 0.5, 1.15, 0.62, 0.7);
+    const iris = ball(head, dark, 0.042, s * 0.2, 0.045, 0.562); iris.userData.moves = true; pupils.push(iris);
+    tube(head, dark, [[s * 0.09, 0.07, 0.55], [s * 0.2, 0.115, 0.58], [s * 0.31, 0.07, 0.52]], 0.014);  // upper lid
+    tube(head, locks, [[s * 0.07, 0.19, 0.57], [s * 0.2, 0.235, 0.57], [s * 0.34, 0.19, 0.5]], man ? 0.028 : 0.017);
   }
-  mesh(new THREE.ConeGeometry(0.09, 0.32, 8), skin, 0, -0.16, 0.76, head, false);
-  const mouth = mesh(new THREE.TorusGeometry(0.24, 0.028, 8, 24, Math.PI), mat('#4a0e0a'), 0, -0.36, 0.67, head, false);
-  mouth.rotation.z = Math.PI;
-  g.userData = { head, pupils, mouth, body, phase: rnd() * 9 };
+  const mouth = new THREE.Group(); mouth.position.set(0, -0.3, 0.5); head.add(mouth);
+  tube(mouth, lip, [[-0.14, 0, 0], [-0.05, 0.025, 0.045], [0, 0.012, 0.05], [0.05, 0.025, 0.045], [0.14, 0, 0]], 0.022);
+  tube(mouth, lip, [[-0.13, -0.005, 0.005], [0, -0.055, 0.045], [0.13, -0.005, 0.005]], 0.028);
+
+  // hair: a cap over the crown and down the back, then each person's own shape
+  const cap = (r, from, tilt, y = 0.08) => {
+    const m = mesh(new THREE.SphereGeometry(r, 32, 20, 0, Math.PI * 2, 0, Math.PI * from), locks, 0, y, -0.03, head, false);
+    m.scale.set(0.95, 1.06, 1); m.rotation.x = tilt; return m;
+  };
+  if (balding) { cap(0.6, 0.62, -1.35, 0.02); ball(head, locks, 0.2, 0, -0.45, 0.4, 1.1, 0.5, 0.7); }
+  else cap(0.635, man ? 0.46 : 0.52, man ? -0.42 : -0.62);
+  if (man && !balding) tube(head, locks, [[-0.42, 0.4, 0.34], [-0.15, 0.53, 0.47], [0.2, 0.5, 0.48], [0.44, 0.34, 0.33]], 0.085);
+  if (!man) {
+    for (const s of [-1, 1]) tube(head, locks, [[0.02, 0.62, 0.3], [s * 0.32, 0.46, 0.45], [s * 0.53, 0.14, 0.27], [s * 0.53, -0.22, 0.02]], 0.085);
+  }
+  if (bun) { ball(head, locks, 0.3, 0, 0.42, -0.52); tube(head, mat('#d6a94f', { metalness: 0.9, roughness: 0.3 }), [[-0.45, 0.5, -0.52], [0.45, 0.62, -0.52]], 0.025); }
+  if (tails) for (const s of [-1, 1]) {
+    ball(head, locks, 0.23, s * 0.66, 0.12, -0.14, 0.9, 1.25, 0.9);
+    ball(head, sash, 0.09, s * 0.57, 0.3, -0.08);
+  }
+  g.userData = { head, pupils, mouth, phase: rnd() * 9 };
   return g;
 }
 
@@ -475,11 +554,11 @@ export function createScene(canvas) {
 
   // father, mother, grandmother, grandfather and the little one
   const people = [
-    family({ kimono: '#1f2a4a', hair: '#0d0806', at: [-4.9, -7.9], size: 1.2, glasses: true }),
-    family({ kimono: '#7a2030', hair: '#1a0c06', at: [4.9, -7.9], size: 1.12, bun: true }),
-    family({ kimono: '#4a3a52', hair: '#b9b4ac', at: [0, -9], size: 1.05, bun: true }),
-    family({ kimono: '#2a3324', hair: '#8a857e', at: [-7.9, -1.6], size: 1.1 }),
-    family({ kimono: '#d0562a', hair: '#140b08', at: [7.4, -1], size: 0.85, tails: true }),
+    family({ kimono: '#1f2a4a', obi: '#8a8272', hair: '#0d0806', at: [-4.9, -7.9], size: 1.2, man: true, glasses: true }),
+    family({ kimono: '#7a2030', obi: '#d6a94f', hair: '#1a0c06', at: [4.9, -7.9], size: 1.12, bun: true }),
+    family({ kimono: '#4a3a52', obi: '#8c7a5a', hair: '#b9b4ac', at: [0, -9], size: 1.05, bun: true }),
+    family({ kimono: '#2a3324', obi: '#6a6458', hair: '#8a857e', at: [-7.9, -1.6], size: 1.1, man: true, balding: true }),
+    family({ kimono: '#d0562a', obi: '#f0c048', hair: '#140b08', at: [7.4, -1], size: 0.85, tails: true }),
   ];
   for (const p of people) scene.add(p);
 
@@ -606,7 +685,7 @@ export function createScene(canvas) {
       p.rotation.order = 'YXZ';
       p.rotation.x += ((view.excited ? 0.16 : 0.03) - p.rotation.x) * dt * 3;
       u.pupils.forEach(e => e.scale.setScalar(view.excited ? 0.65 : 1));
-      u.mouth.scale.set(view.excited ? 1.25 : 1, view.excited ? 1.4 : 0.6, 1);
+      u.mouth.scale.set(view.excited ? 1.2 : 1, view.excited ? 1.5 : 1, 1);
     }
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
