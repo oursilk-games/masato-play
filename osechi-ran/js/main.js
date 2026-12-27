@@ -18,6 +18,8 @@ try {
 
 const world = createScene(canvas);
 // mouse and keyboard machines get the key list on screen
+const feastImg = $('feast-img');
+feastImg.src = 'ise.jpg';  // fetched early so it is ready when the lobster falls
 const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
 document.body.classList.toggle('pc', isPC);
 // online state: the net module, my room and what came in from the host
@@ -59,7 +61,7 @@ function newMatch(made) {
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
   world.setShots([]); $('cutin').classList.remove('go');
-  world.serve(null, 0); for (const r of world.dangers) r.visible = false; world.boss(null); world.plate(null); $('alarm').hidden = $('raid').hidden = true; $('result').classList.remove('served'); 
+  world.serve(null, 0); for (const r of world.dangers) r.visible = false; world.boss(null); world.plate(null); $('alarm').hidden = $('raid').hidden = true; $('result').classList.remove('served', 'photo'); $('feast').hidden = true; 
 }
 
 function toTitle() {
@@ -242,8 +244,13 @@ function showResult() {
   }
   match.won = won;
   // a loser's dish is served up, close and appetising
-  $('result').classList.toggle('served', !won || beaten);
-  world.plate(beaten ? 'ise' : won ? null : me().kind);
+  // a won raid ends on the photo of the feast (the 3D platter stands in if the photo is missing)
+  const photo = beaten && feastImg.naturalWidth > 0;
+  $('feast').hidden = !photo;
+  if (photo) { feastImg.style.animation = 'none'; void feastImg.offsetWidth; feastImg.style.animation = ''; }
+  $('result').classList.toggle('photo', photo);
+  $('result').classList.toggle('served', !won || (beaten && !photo));
+  world.plate(photo ? null : beaten ? 'ise' : won ? null : me().kind);
   if (!won && match.online) $('story').textContent = `${mine}は、お皿へ。`;
   $('alarm').hidden = $('raid').hidden = true;
   // friends' rooms don't move the rank, or two friends could trade wins up the ladder
@@ -641,7 +648,7 @@ function tick(dt, draw = true) {
   if (draw) {
     const p = me();
     world.update(dt, time, {
-      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && (!match.won || match.boss.beaten), focus, excited: excited > 0 || phase === 'title',
+      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && (!match.won || match.boss.beaten) && $('feast').hidden, focus, excited: excited > 0 || phase === 'title',
       watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }
