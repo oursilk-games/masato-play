@@ -479,7 +479,8 @@ function pose(dt) {
       u.angle += rate * dt * (phase === 'fight' ? 1 : 0);
       u.spin.rotation.y = phase === 'fight' ? u.angle : 0;
       u.tilt.rotation.set(f.vz * 0.02, 0, -f.vx * 0.02);
-      const squash = Math.sin(time * 14 + i * 2) * 0.025;
+      const still = phase === 'title' && choosing;  // hold everything steady while you pick
+      const squash = still ? 0 : Math.sin(time * 14 + i * 2) * 0.025;
       u.tilt.scale.set(1 + squash, 1 - squash, 1 + squash);
       obj.position.set(f.x, f.y, f.z);
       if (u.mark) {
@@ -487,13 +488,13 @@ function pose(dt) {
         const intro = phase !== 'fight' || match.time < 2.5;
         u.mark.children[2].visible = intro;
         u.mark.scale.setScalar(intro ? 1 : 0.55);
-        u.mark.position.y = (intro ? 2 : 1.6) + Math.sin(time * 7) * (intro ? 0.12 : 0.06);
+        u.mark.position.y = (intro ? 2 : 1.6) + (still ? 0 : Math.sin(time * 7) * (intro ? 0.12 : 0.06));
       }
       u.ring.position.y = 0.06 - f.y / obj.scale.y;  // the spin mark stays on the floor
       const size = (f.clone ? 0.68 : 1) * (f.giant > 0 ? 1.65 : f.big > 0 ? 1.3 : 1);
       obj.scale.setScalar(obj.scale.x + (size - obj.scale.x) * Math.min(1, dt * 10));
       u.ring.material.opacity = phase === 'fight' ? Math.min(1, 0.7 + f.boost / 80) : 0.15;
-      u.ring.rotation.z -= rate * dt * 0.8;
+      if (!still) u.ring.rotation.z -= rate * dt * 0.8;
       u.ring.scale.setScalar(S.KINDS[f.kind].r / 0.66);
       u.shield.visible = f.guard > 0 || f.vortex > 0;
       if (u.shield.visible) u.shield.material.color.set(f.vortex > 0 ? '#2fe39a' : '#ff6f9a');
@@ -580,7 +581,7 @@ function tick(dt, draw = true) {
   if (draw) {
     const p = me();
     world.update(dt, time, {
-      title: phase === 'title' || phase === 'online', focus, excited: excited > 0 || phase === 'title',
+      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, focus, excited: excited > 0 || phase === 'title',
       watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }

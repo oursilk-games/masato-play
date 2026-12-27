@@ -8,7 +8,7 @@ export const SUDDEN_DEATH = 32;   // seconds
 export const KINDS = {
   ebi:       { name: '海老',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.43, seek: 3.2 },
   kuromame:  { name: '黒豆',     special: 'まめまめの爆撃', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.19, seek: 2.6 },
-  kamaboko:  { name: '蒲鉾',     special: '魔よけの波動', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.60, seek: 2.4 },
+  kamaboko:  { name: '蒲鉾',     special: '魔よけの波動', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す。発動中はほぼ吹っ飛ばない',       r: 0.70, mass: 1.60, seek: 2.4 },
   datemaki:  { name: '伊達巻',   special: '知恵巻きの旋風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 2.19, seek: 2.3 },
   gomame:    { name: 'ごまめ',   special: '豊作の連撃', luck: '五穀豊穣',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.10, seek: 3.0 },
   kinton:    { name: '栗きんとん', special: '黄金の隕石', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.37, seek: 2.4 },
@@ -91,13 +91,15 @@ export function tap(m, f) {
   }
 }
 
+const ANCHOR = 0.1;  // share of a knockback that 魔よけの波動 lets through
+
 // Everything within reach is thrown outward from (x, z).
 function blast(m, x, z, owner, radiusOf, speed) {
   for (const f of m.fighters) {
     if (!f.alive || f.owner === owner) continue;
     const dx = f.x - x, dz = f.z - z, d = len(dx, dz) || 1;
     if (d > radiusOf + radius(f)) continue;
-    const k = speed / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
+    const k = speed / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
     f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
     f.dash = 0; f.combo = 0; f.volley = 0; f.blink = 0; f.slam = false;
   }
@@ -125,7 +127,7 @@ export function useSpecial(m, f) {
       });
     }
   } else if (f.kind === 'kamaboko') {
-    blast(m, f.x, f.z, f.owner, 2.4, 15); f.guard = 2.4;
+    blast(m, f.x, f.z, f.owner, 2.4, 15); f.guard = 2.4; f.anchor = 2.4;
   } else if (f.kind === 'datemaki') {
     blast(m, f.x, f.z, f.owner, 2.0, 14); f.big = 4;
   } else if (f.kind === 'gomame') {
@@ -223,7 +225,7 @@ function stepSpecials(m, dt) {
     for (const f of m.fighters) {
       if (s.life <= 0 || !f.alive || f.owner === s.owner || f.y > 0.8) continue;
       if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22 * (s.size || 1)) continue;
-      const k = (s.power || 24) / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
+      const k = (s.power || 24) / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
       f.vx = s.vx / 9 * k; f.vz = s.vz / 9 * k; f.vy = 6; f.y = Math.max(f.y, 0.06); s.life = 0;
       m.events.push({ type: 'pip', x: s.x, z: s.z });
     }
@@ -266,6 +268,7 @@ function collide(m, a, b) {
     if (other.guard > 0) k *= 2.0;
     if (other.dash > 0) k *= 2.1;
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
+    if (f.anchor > 0) k *= ANCHOR;
     f.vx += sign * nx * k - sign * nz * 0.7;
     f.vz += sign * nz * k + sign * nx * 0.7;
     f.gauge = Math.min(100, f.gauge + 9);
@@ -313,7 +316,7 @@ export function step(m, dt) {
   const sudden = m.time > SUDDEN_DEATH;
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    f.dash -= dt; f.guard -= dt; f.big -= dt; f.giant -= dt;
+    f.dash -= dt; f.guard -= dt; if (f.anchor > 0) f.anchor -= dt; f.big -= dt; f.giant -= dt;
     if (f.clone) {
       f.life -= dt;
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }

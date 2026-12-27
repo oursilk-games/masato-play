@@ -584,7 +584,7 @@ export function createScene(canvas) {
     const fov = who ? 56 : 45;
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
     const elev = view.title ? 0.42 : who ? 0.5 : 0.68;
-    const yaw = view.title ? Math.sin(time * 0.22) * 0.34 : who ? (who.x / HALF) * 0.55 : 0;
+    const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : who ? (who.x / HALF) * 0.55 : 0;
     const zoom = view.title ? 0.95 : view.focus ? 0.55 : who ? 0.7 : 1;
     focus.set(0, 0.4, -1.2);
     if (who) focus.set(who.x * 0.6, 1.1, who.z * 0.45 - 1.6);
