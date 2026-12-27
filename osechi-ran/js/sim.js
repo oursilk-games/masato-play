@@ -21,15 +21,26 @@ export const KINDS = {
 };
 export const ORDER = Object.keys(KINDS);
 
-export function createMatch(playerKind, round = 1, rand = Math.random) {
+// Online: four seats, some held by people, the rest by the computer.
+export function createOnline(kinds, humans, rand = Math.random) {
+  const m = createMatch(kinds[0], 1, rand, kinds.slice(1));
+  m.online = true;
+  m.fighters.forEach((f, i) => {
+    f.human = humans[i];
+    f.mass = KINDS[f.kind].mass; f.seek = KINDS[f.kind].seek;  // nobody gets a handicap
+  });
+  return m;
+}
+
+export function createMatch(playerKind, round = 1, rand = Math.random, rivals = null) {
   // three rivals drawn from the rest of the box
-  const others = ORDER.filter(k => k !== playerKind).map(k => [rand(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(a => a[1]);
+  const others = rivals || ORDER.filter(k => k !== playerKind).map(k => [rand(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(a => a[1]);
   const spots = [[0, 2.9], [-2.9, 0], [0, -2.9], [2.9, 0]];
   const fighters = [playerKind, ...others].map((kind, i) => {
     const k = KINDS[kind];
     const boost = i === 0 ? 1 : Math.min(1.45, 1 + 0.07 * (round - 1));
     return {
-      id: i, kind, isPlayer: i === 0, clone: false, owner: i,
+      id: i, kind, isPlayer: i === 0, human: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
       r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0, giant: 0, blink: 0, blinkWait: 0,
       spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
@@ -108,7 +119,7 @@ export function useSpecial(m, f) {
     for (let i = 0; i < 4; i++) {
       const a = i / 4 * Math.PI * 2 + m.rand();
       m.fighters.push({
-        ...f, id: m.fighters.length, clone: true, isPlayer: false,
+        ...f, id: m.fighters.length, clone: true, isPlayer: false, human: false,
         r: 0.42, mass: 0.7, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0,
         seek: 7, life: 8, dash: 0, guard: 0, big: 0, slam: false,
       });
@@ -353,7 +364,7 @@ export function step(m, dt) {
     for (let j = i + 1; j < live.length; j++) collide(m, live[i], live[j]);
 
   for (const f of m.fighters) {
-    if (f.isPlayer || f.clone || !f.alive) continue;
+    if (f.human || f.clone || !f.alive) continue;
     if (m.rand() < Math.min(4, 1.2 + 0.4 * (m.round - 1)) * dt) tap(m, f);
     if (f.gauge >= 100) {
       f.think -= dt;
@@ -363,7 +374,9 @@ export function step(m, dt) {
   stepHashi(m, dt);
 
   const left = real(m);
-  if (!m.fighters[0].alive) finish(m, null);
+  if (m.online) {
+    if (left.length <= 1 || !left.some(f => f.human)) finish(m, left.length === 1 ? left[0] : null);
+  } else if (!m.fighters[0].alive) finish(m, null);
   else if (left.length === 1) finish(m, left[0]);
 }
 

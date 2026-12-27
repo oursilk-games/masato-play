@@ -65,6 +65,17 @@
   #cutin.go { animation: cut .9s cubic-bezier(.1,.9,.3,1) both; }
   #cutin.mine.go { animation-duration: 1.3s; }
   @keyframes cut { 0% { opacity: 0; translate: 100% 0; } 16% { opacity: 1; translate: 0 0; } 80% { opacity: 1; translate: -3% 0; } 100% { opacity: 0; translate: -100% 0; } }
+  button.plain { border: 1px solid #8a6a44; background: rgba(20,8,3,.7); padding: 8px 22px; font-size: 16px; margin-top: 8px; }
+  #online { display: flex; align-items: center; justify-content: center; background: rgba(10,4,2,.82); pointer-events: auto; }
+  .panel { width: 84%; text-align: center; }
+  .panel h2 { font-size: 28px; margin-bottom: 14px; letter-spacing: .2em; }
+  .panel button { display: block; width: 100%; margin: 10px 0 0; }
+  .join { display: flex; gap: 8px; margin-top: 10px; }
+  .join button { width: 34%; margin: 0; }
+  #o-code { flex: 1; min-width: 0; font: inherit; font-size: 24px; text-align: center; letter-spacing: .3em; text-transform: uppercase; background: #f4e8cf; color: #241008; border: 0; -webkit-user-select: text; user-select: text; }
+  #o-key { font-size: 18px; } #o-key b { display: block; font-size: 46px; letter-spacing: .25em; color: #ffd166; }
+  #o-seats { list-style: none; margin: 10px 0; } #o-seats li { padding: 5px 0; border-bottom: 1px solid rgba(244,232,207,.25); } #o-seats li.me { color: #ffd166; }
+  #o-note { min-height: 1.6em; margin-top: 10px; font-size: 14px; color: #e2b866; }
   #error { padding: 40px 24px; line-height: 2; }
   #keys { position: fixed; z-index: 2; left: 8px; bottom: 76px; padding: 10px 12px; font-size: 13px; line-height: 2; background: rgba(12,5,2,.82); border: 1px solid rgba(226,184,102,.6); pointer-events: none; }
   #keys b { display: block; color: #e2b866; letter-spacing: .2em; text-align: center; }
@@ -98,6 +109,7 @@
       <div id="picker"><button id="prev" aria-label="前の具">〈</button><div id="name"></div><button id="next" aria-label="次の具">〉</button></div>
       <div id="skill"></div>
       <button class="red" id="start">いざ勝負</button>
+      <button class="plain" id="online-open">ネット対戦</button>
     </div>
   </div>
 
@@ -123,6 +135,25 @@
       <a id="post" target="_blank" rel="noopener">Xで見せる</a>
       <button id="copy">結果をコピー</button>
       <button id="back">具を選ぶ</button>
+    </div>
+  </div>
+
+  <div id="online" class="layer" hidden>
+    <div class="panel">
+      <h2 id="o-title">ネット対戦</h2>
+      <div id="o-menu">
+        <button class="red" id="o-random">だれかと対戦</button>
+        <button class="plain" id="o-create">友達と対戦（部屋を作る）</button>
+        <div class="join"><input id="o-code" maxlength="4" placeholder="合言葉" autocomplete="off" autocapitalize="characters"><button class="plain" id="o-join">入る</button></div>
+      </div>
+      <div id="o-room" hidden>
+        <div id="o-key"></div>
+        <ul id="o-seats"></ul>
+        <button class="red" id="o-start">はじめる</button>
+        <button class="plain" id="o-invite">招待URLをコピー</button>
+      </div>
+      <p id="o-note"></p>
+      <button class="plain" id="o-back">もどる</button>
     </div>
   </div>
 

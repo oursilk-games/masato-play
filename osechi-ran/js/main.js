@@ -19,12 +19,17 @@ const world = createScene(canvas);
 // mouse and keyboard machines get the key list on screen
 const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
 document.body.classList.toggle('pc', isPC);
+// online state: the net module, my room and what came in from the host
+let net = null, room = null, seats = {}, roomState = 'wait', roomMode = '';
+let startsAt = 0, feed = null, outbox = [], seq = 0, heard = 0, sent = { n: 0, t: 0, s: 0 }, heardInput = [], timers = [], lastSnap = 0;
+const seat = () => (room && match?.online ? room.seat : 0);
+const me = () => match.fighters[seat()];
 let phase = 'title', pick = 0, round = 1, match = null, meshes = [], drag = null;
 let time = 0, freeze = 0, slow = 0, focus = null, overAt = 0, excited = 0, captionT = 0, popT = 0;
 let tally = { hits: 0, big: 0 }, resultText = '', countdown = 0, said = 4;
 
 const show = name => {
-  for (const id of ['title', 'hud', 'result']) $(id).hidden = id !== name;
+  for (const id of ['title', 'hud', 'result', 'online']) $(id).hidden = id !== name;
   $('keys').hidden = !isPC || name === 'result';
 };
 const caption = (html, sec = 1.8) => { $('caption').innerHTML = html; $('caption').style.opacity = 1; captionT = sec; };
@@ -43,10 +48,11 @@ function syncMeshes() {
     world.scene.add(m); meshes.push(m);
   }
 }
-function newMatch() {
+function newMatch(made) {
   falling.length = 0;
   meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
-  match = S.createMatch(S.ORDER[pick], round);
+  match = made || S.createMatch(S.ORDER[pick], round);
+  match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
   world.setShots([]); $('cutin').classList.remove('go');
@@ -54,6 +60,7 @@ function newMatch() {
 }
 
 function toTitle() {
+  quitRoom();
   phase = 'title'; round = 1; A.bgm(false); newMatch(); show('title');
   const k = S.KINDS[S.ORDER[pick]];
   $('name').textContent = k.name;
@@ -71,13 +78,15 @@ function toAim() {
 }
 function accel() {
   if (phase !== 'fight') return;
-  const f = match.fighters[0];
-  S.tap(match, f);
+  const f = me();
+  if (!f.alive) return;
+  if (match.online && !room.host) send('t'); else S.tap(match, f);
   A.tick(f.boost);
   world.burst(f.x, 0.3, f.z, 6, 1.6, '#ffd166');
 }
 function special() {
-  if (phase === 'fight') S.useSpecial(match, match.fighters[0]);
+  if (phase !== 'fight') return;
+  if (match.online && !room.host) { if (me().gauge >= 100) send('s'); } else S.useSpecial(match, me());
 }
 function flash() { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
 function cutIn(kind, mine) {
@@ -92,7 +101,7 @@ function cutIn(kind, mine) {
 }
 function updateCount() {
   $('count').innerHTML = `<small>残り</small>${match.fighters.filter(f => f.alive && !f.clone).length}`;
-  $('round').textContent = round === 1 ? '第一番' : `${round - 1}連勝中`;
+  $('round').textContent = match.online ? 'ネット対戦' : round === 1 ? '第一番' : `${round - 1}連勝中`;
 }
 
 const falling = [];
@@ -155,7 +164,7 @@ function handle(e) {
     obj.userData.ring.visible = obj.userData.shield.visible = false;
     if (!e.f.clone) {
       A.out_(); world.shake(0.35); excited = 1.4;
-      const name = e.f.isPlayer ? 'あなた' : S.KINDS[e.f.kind].name;
+      const name = e.f.isPlayer ? 'あなた' : S.KINDS[e.f.kind].name + (e.f.human ? '（対戦相手）' : '');
       caption({ ringout: `${name}、場外。`, grab: `${name}は、つままれた。`, stop: `${name}の回転が、止まった。` }[e.type]);
       if (e.type === 'ringout') { slow = 0.7; focus = { x: e.x, z: e.z }; }
     }
@@ -171,25 +180,31 @@ function handle(e) {
 
 function showResult() {
   phase = 'result'; show('result');
-  const won = match.winner === match.fighters[0];
-  const me = S.KINDS[S.ORDER[pick]].name;
-  if (won) {
+  const won = match.winner === me();
+  const mine = S.KINDS[me().kind].name;
+  if (match.online) {
+    won ? A.win() : A.lose();
+    $('verdict').textContent = won ? '勝' : '敗';
+    const w = match.winner;
+    $('story').textContent = won ? `${mine}、今年の主役。` : w ? `勝者は、${S.KINDS[w.kind].name}${w.human ? '' : '（CPU）'}。` : '勝ち残ったのは、CPUのおせちたち。';
+    $('again').textContent = roomMode === 'random' ? '次の相手を探す' : '同じ部屋でもう一番';
+  } else if (won) {
     A.win();
     if (round > store.get()) store.set(round);
     $('verdict').textContent = `${round}連勝`;
-    $('story').textContent = `${me}、今年の主役。\n${round >= 3 ? '親戚一同が、こちらを見ている。' : 'だが、お重はまだ荒れている。'}`;
+    $('story').textContent = `${mine}、今年の主役。\n${round >= 3 ? '親戚一同が、こちらを見ている。' : 'だが、お重はまだ荒れている。'}`;
     $('again').textContent = '次の番へ';
   } else {
     A.lose();
     $('verdict').textContent = '敗';
-    const f = match.fighters[0];
-    $('story').textContent = f.lost === 'grab' ? `${me}は、おじさんの口へ。\nよく噛まれた。`
-      : f.lost === 'ringout' ? `${me}、畳に落ちる。\n三秒ルールは、適用されなかった。`
-      : `${me}、敗れる。\nそして誰も、箸をつけなかった。`;
+    const f = me();
+    $('story').textContent = f.lost === 'grab' ? `${mine}は、おじさんの口へ。\nよく噛まれた。`
+      : f.lost === 'ringout' ? `${mine}、畳に落ちる。\n三秒ルールは、適用されなかった。`
+      : `${mine}、敗れる。\nそして誰も、箸をつけなかった。`;
     $('again').textContent = 'もう一番';
   }
-  $('stats').textContent = `激突 ${tally.hits}回　大激突 ${tally.big}回　最高 ${store.get()}連勝`;
-  resultText = `おせちバトルロワイヤル：${me}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
+  $('stats').textContent = match.online ? `激突 ${tally.hits}回` : `激突 ${tally.hits}回　大激突 ${tally.big}回　最高 ${store.get()}連勝`;
+  resultText = match.online ? `おせちバトルロワイヤル：ネット対戦で${mine}が${won ? '勝った' : '散った'}。` : `おせちバトルロワイヤル：${mine}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   $('copy').textContent = '結果をコピー';
   match.won = won;
@@ -199,6 +214,7 @@ function showResult() {
 canvas.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); accel(); });
 $('special').addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); special(); });
 addEventListener('keydown', e => {
+  if (e.target === $('o-code')) return;
   if (phase !== 'fight' && phase !== 'ready') return;
   if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
@@ -209,7 +225,11 @@ const turn = d => { A.unlock(); pick = (pick + d + S.ORDER.length) % S.ORDER.len
 $('prev').onclick = () => turn(-1);
 $('next').onclick = () => turn(1);
 $('start').onclick = () => { A.unlock(); A.taiko(); round = 1; toAim(); };
-$('again').onclick = () => { A.unlock(); round = match.won ? round + 1 : 1; toAim(); };
+$('again').onclick = () => {
+  A.unlock();
+  if (match.online) return againOnline();
+  round = match.won ? round + 1 : 1; toAim();
+};
 $('back').onclick = toTitle;
 $('copy').onclick = () => {
   const done = ok => { $('copy').textContent = ok ? 'コピーした' : resultText; };
@@ -219,6 +239,207 @@ $('mute').onclick = () => {
   A.unlock();
   const m = A.toggle(); $('mute').textContent = m ? '音 なし' : '音 あり';
   if (!m && phase === 'fight') A.bgm(true);
+};
+
+// ---- online ----
+const note = text => { $('o-note').textContent = text; };
+function openOnline(text = '') {
+  phase = 'online'; A.bgm(false); show('online'); $('keys').hidden = true;
+  $('o-menu').hidden = false; $('o-room').hidden = true; $('o-title').textContent = 'ネット対戦';
+  note(text);
+}
+function quitRoom() {
+  timers.splice(0).forEach(clearInterval);
+  const r = room; room = null; seats = {}; feed = null; outbox = []; heardInput = [];
+  if (r) r.leave();
+}
+async function enter(how, code) {
+  A.unlock(); quitRoom();
+  note('接続しています…'); $('o-menu').hidden = true;
+  try {
+    net ||= await import('./net.js');
+    const kind = S.ORDER[pick];
+    const r = how === 'create' ? await net.create(kind, 'friend') : how === 'join' ? await net.join(code, kind) : await net.random(kind);
+    if (phase !== 'online') { r.leave(); return; }
+    attach(r);
+  } catch (e) {
+    console.warn(e);
+    openOnline({ none: 'その合言葉の部屋はありません', busy: '試合中です。少し待ってから入ってください', full: '部屋がいっぱいです' }[e.message]
+      || 'このページではネット対戦につながりませんでした');
+  }
+}
+function attach(r) {
+  room = r; roomState = 'wait'; roomMode = ''; seats = {}; heard = 0;
+  showRoom();
+  r.watch('host', h => { if (room === r && !h) { quitRoom(); openOnline('部屋を作った人が抜けました'); } });
+  r.watch('mode', v => { roomMode = v || roomMode; showRoom(); });
+  r.watch('seats', v => { seats = v || {}; showRoom(); });
+  r.watch('state', v => {
+    if (!v) return;
+    roomState = v;
+    if (v === 'wait' && match.online && phase !== 'online') { phase = 'online'; show('online'); }
+    showRoom();
+  });
+  if (r.host) hostLoop(r); else r.watch('snap', v => { if (v && room === r) receive(JSON.parse(v)); });
+}
+const people = () => Object.keys(seats).filter(i => seats[i]);
+function showRoom() {
+  if (!room || phase !== 'online') return;
+  const random = roomMode === 'random';
+  $('o-menu').hidden = true; $('o-room').hidden = false;
+  $('o-title').textContent = random ? '相手を探しています' : '友達と対戦';
+  $('o-key').innerHTML = random ? '' : `合言葉<b>${room.code}</b>`;
+  $('o-invite').hidden = random;
+  $('o-start').hidden = random || !room.host;
+  $('o-seats').innerHTML = [0, 1, 2, 3].map(i => {
+    const p = seats[i], k = p && S.KINDS[p.kind];
+    return `<li class="${i === room.seat ? 'me' : ''}">${k ? `${k.name}　${i === room.seat ? '（あなた）' : '参加中'}` : '空き（始まるとCPU）'}</li>`;
+  }).join('');
+  note(random ? '少し待っても来なければ、CPUと始めます' : room.host ? '友達がそろったら「はじめる」' : '部屋を作った人が始めるのを待っています');
+}
+
+// the host: collects people's taps, runs the match and reports it
+function hostLoop(r) {
+  let waited = 0, together = 0, last = performance.now(), since = 0, running = false, started = 0;
+  const begin = () => {
+    if (roomState !== 'wait') return;
+    const spare = S.ORDER.map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(a => a[1]).filter(k => !people().some(i => seats[i].kind === k));
+    const humans = [0, 1, 2, 3].map(i => !!seats[i]);
+    const kinds = [0, 1, 2, 3].map(i => (S.KINDS[seats[i]?.kind] ? seats[i].kind : spare.pop()));
+    const n = Date.now();
+    r.closeLobby();
+    r.set('input', null);
+    heardInput = []; seq = 0; feed = { n, kinds, humans, ev: [] };
+    startMatch(feed);
+    r.set('snap', JSON.stringify(snapshot()));
+    r.set('state', 'play'); roomState = 'play';
+    started = performance.now(); running = false; last = started;
+  };
+  r.begin = begin;
+  r.watch('input', v => {
+    if (!v || !match.online || roomState !== 'play') return;
+    for (const i of Object.keys(v)) {
+      let data;
+      try { data = JSON.parse(v[i]); } catch { continue; }
+      const f = match.fighters[i], had = heardInput[i] || { t: 0, s: 0 };
+      if (!f || !f.human || data.n !== feed.n) continue;
+      // no more than a few taps per message, however fast someone claims to be
+      for (let k = Math.min(4, data.t - had.t); k > 0; k--) S.tap(match, f);
+      if (data.s > had.s) S.useSpecial(match, f);
+      heardInput[i] = data;
+    }
+  });
+  timers.push(setInterval(() => {
+    const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
+    if (roomState === 'wait') {
+      if (roomMode !== 'random') return;
+      waited += dt;
+      if (people().length > 1) together += dt;
+      if (people().length === 4 || together > 8 || (people().length === 1 && waited > 20)) { waited = together = 0; begin(); }
+      return;
+    }
+    if (!match.online) return;
+    if (!running) {
+      if (now - started < 2400) return;
+      running = true;
+      const a = Math.random() * Math.PI * 2;
+      S.launch(match, Math.cos(a) * 6, Math.sin(a) * 6);
+    }
+    // someone who left is taken over by the computer
+    match.fighters.forEach((f, i) => { if (i && f.human && !f.clone && !seats[i]) f.human = false; });
+    const wasOver = match.over;
+    for (let left = dt; left > 0.001; left -= 1 / 60) S.step(match, Math.min(left, 1 / 60));
+    for (const e of match.events.splice(0)) {
+      outbox.push(e);
+      feed.ev.push({ i: ++seq, at: now, e: JSON.stringify(e, (key, val) => (val && val.kind && val.owner !== undefined && key !== '' ? { $f: val.id } : val)) });
+    }
+    since += dt;
+    if (since < 0.066 && !(match.over && !wasOver)) return;
+    since = 0;
+    feed.ev = feed.ev.filter(x => now - x.at < 1500);
+    if (!wasOver) r.set('snap', JSON.stringify(snapshot()));
+  }, 33));
+}
+const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'gauge', 'dash', 'guard', 'big', 'giant', 'vortex', 'combo'];
+const round2 = v => Math.round(v * 100) / 100;
+function snapshot() {
+  const h = match.hashi;
+  return {
+    n: feed.n, kinds: feed.kinds, humans: feed.humans, ev: feed.ev.map(x => [x.i, x.e]),
+    time: round2(match.time), over: match.over, winner: match.winner ? match.winner.id : -1,
+    f: match.fighters.map(f => [f.kind, f.owner, +f.clone, +f.alive, +f.human, ...FIELDS.map(k => round2(f[k]))]),
+    shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
+    bolts: match.bolts.map(b => ({ x: round2(b.x), z: round2(b.z) })),
+    hashi: { state: h.state, t: round2(h.t), x: round2(h.x), z: round2(h.z), caught: h.caught ? h.caught.id : -1 },
+  };
+}
+
+function startMatch(game) {
+  round = 1; roomState = 'play';
+  phase = 'ready'; newMatch(S.createOnline(game.kinds, game.humans)); show('hud'); $('keys').hidden = !isPC;
+  tally = { hits: 0, big: 0 }; outbox = [];
+  $('pad').hidden = false;
+  $('hint').innerHTML = '画面を連打して加速'; $('hint').hidden = false;
+  countdown = 2.4; said = 4; startsAt = performance.now() + 2400;
+  updateCount();
+  caption('<b>ネット対戦</b>赤い「あなた」が、自分の具。', 2.2);
+}
+// a guest: take in the host's report
+function receive(s) {
+  lastSnap = performance.now();
+  if (!match.online || sent.n !== s.n) {
+    if (s.over) return;  // the end of a match we never saw
+    sent = { n: s.n, t: 0, s: 0 }; heard = 0;
+    startMatch(s);
+  }
+  s.f.forEach((row, i) => {
+    const [kind, owner, clone, alive, human, ...v] = row;
+    const fresh = !match.fighters[i];
+    if (fresh) match.fighters[i] = { ...match.fighters[owner], id: i, isPlayer: false, x: v[0], z: v[1] };
+    const f = match.fighters[i];
+    Object.assign(f, { kind, owner, clone: !!clone, alive: !!alive, human: !!human });
+    FIELDS.forEach((k, j) => { if (k !== 'x' && k !== 'z') f[k] = v[j]; });
+    f.to = { x: v[0], z: v[1] };
+  });
+  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts;
+  match.hashi = { ...s.hashi, caught: match.fighters[s.hashi.caught] };
+  match.over = s.over; match.winner = match.fighters[s.winner] || null;
+  for (const [i, text] of s.ev) {
+    if (i <= heard) continue;
+    heard = i;
+    outbox.push(JSON.parse(text, (key, val) => (val && val.$f !== undefined ? match.fighters[val.$f] : val)));
+  }
+  updateCount();
+}
+// between reports, keep everything moving the way it was going
+function follow(dt) {
+  const age = Math.min(0.15, (performance.now() - lastSnap) / 1000), k = 1 - Math.exp(-18 * dt);
+  for (const f of match.fighters) {
+    if (!f.to || !f.alive) continue;
+    f.x += (f.to.x + f.vx * age - f.x) * k; f.z += (f.to.z + f.vz * age - f.z) * k;
+  }
+}
+function send(what) {
+  sent[what]++;
+  room.set(`input/${room.seat}`, JSON.stringify(sent));
+}
+function againOnline() {
+  if (roomMode === 'random') { openOnline(); enter('random'); return; }
+  phase = 'online'; show('online'); $('keys').hidden = true;
+  if (room.host) { room.set('state', 'wait'); roomState = 'wait'; }
+  showRoom();
+  if (!room.host && roomState !== 'wait') note('部屋を作った人を待っています');
+}
+$('online-open').onclick = () => { A.unlock(); openOnline(); };
+$('o-random').onclick = () => enter('random');
+$('o-create').onclick = () => enter('create');
+$('o-join').onclick = () => enter('join', $('o-code').value);
+$('o-start').onclick = () => { A.unlock(); A.taiko(); room?.begin?.(); };
+$('o-back').onclick = () => (room ? (quitRoom(), openOnline()) : toTitle());
+$('o-invite').onclick = () => {
+  const url = `${location.origin}${location.pathname}?room=${room.code}`;
+  const done = ok => note(ok ? '招待URLをコピーしました。友達に送ってください' : url);
+  try { navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); } catch { done(false); }
 };
 
 // drawing
@@ -296,40 +517,44 @@ function tick(dt, draw = true) {
   else if (slow > 0) { slow -= dt; g = dt * 0.3; if (slow <= 0) focus = null; }
 
   if (phase === 'ready') {
-    countdown -= dt;
+    // online everyone counts on the wall clock, so slow phones still start together
+    countdown = match.online ? (startsAt - performance.now()) / 1000 : countdown - dt;
     const n = Math.ceil(countdown / 0.8);
     if (n < said && n > 0) { said = n; pop(['', '一', '二', '三'][n]); A.taiko(0.6); }
     if (countdown <= 0) {
       phase = 'fight'; pop('勝負'); A.taiko(1); A.bgm(true);
       const f = match.fighters[0], a = Math.atan2(-f.z, -f.x) + (Math.random() - 0.5) * 1.2;
-      S.launch(match, Math.cos(a) * 6, Math.sin(a) * 6);
+      if (!match.online) S.launch(match, Math.cos(a) * 6, Math.sin(a) * 6);
     }
   }
   if (phase === 'fight') {
     if (match.time > 5) $('hint').hidden = true;
-    if (g) S.step(match, g);
+    // online the host's clock runs the match, so nobody's hit-stop slows the others
+    if (!match.online) { if (g) S.step(match, g); }
+    else if (!room.host) follow(dt);
     syncMeshes();
     world.setShots(match.shots);
     for (const b of match.bolts) if (Math.random() < 0.6) world.burst(b.x, 0.15, b.z, 2, 2.5, '#6fd8ff');
-    for (const e of match.events.splice(0)) {
+    for (const e of match.online ? outbox.splice(0) : match.events.splice(0)) {
       if (e.type === 'ringout' || e.type === 'grab' || e.type === 'stop') e.f.lost = e.type;
       handle(e);
     }
-    const p = match.fighters[0], btn = $('special');
+    const p = me(), btn = $('special');
     $('boostbar').style.width = p.boost / S.BOOST_MAX * 100 + '%';
     $('boost').textContent = `+${Math.round(p.boost)}%`;
     btn.querySelector('i').style.width = p.gauge + '%';
     btn.querySelector('span').textContent = p.gauge >= 100 ? `押せ！ ${S.KINDS[p.kind].special}` : S.KINDS[p.kind].special;
     btn.classList.toggle('ready', p.gauge >= 100);
+    if (match.online && !room.host && performance.now() - lastSnap > 2500) caption('相手の通信を待っています…', 0.3);
     if (match.time > S.SUDDEN_DEATH && !match.sudden) { match.sudden = true; caption('<b>延長戦</b>お重が、傾きはじめた。'); A.taiko(); }
     if (match.over && time > overAt) showResult();
   }
-  pose(g);
+  pose(match.online && phase === 'fight' ? dt : g);
   if (draw) {
-    const p = match.fighters[0];
+    const p = me();
     world.update(dt, time, {
-      title: phase === 'title', focus, excited: excited > 0 || phase === 'title',
-      watch: phase === 'title' ? null : p.alive ? p : match.fighters.find(f => f.alive),
+      title: phase === 'title' || phase === 'online', focus, excited: excited > 0 || phase === 'title',
+      watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }
 }
@@ -343,6 +568,9 @@ function frame(now) {
 new ResizeObserver(() => world.resize()).observe(stage);
 world.resize();
 toTitle();
+// an invitation link lands on the join screen with the code filled in
+const invited = new URLSearchParams(location.search).get('room');
+if (invited) { openOnline('具を変えるなら「もどる」。「入る」で参加します'); $('o-code').value = invited.slice(0, 4).toUpperCase(); }
 window.__ready = true;
 window.__game = { tick, accel, special, get match() { return match; }, get phase() { return phase; } };
 requestAnimationFrame(frame);
