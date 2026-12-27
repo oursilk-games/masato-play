@@ -358,8 +358,10 @@ export function makeFighter(kind, isPlayer) {
     new THREE.MeshBasicMaterial({ map: trail, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; root.add(ring);
   if (isPlayer) {
-    const mark = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.34, 4), new THREE.MeshBasicMaterial({ color: '#ffe3a0' }));
-    mark.rotation.x = Math.PI; mark.position.y = 1.65; root.add(mark);
+    const mark = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.6, 4),
+      new THREE.MeshBasicMaterial({ color: '#ff1408', toneMapped: false, fog: false, depthTest: false, transparent: true }));
+    mark.renderOrder = 10;  // never hidden behind anything
+    mark.rotation.x = Math.PI; mark.position.y = 1.85; root.add(mark);
   }
   const shield = new THREE.Mesh(new THREE.SphereGeometry(0.98, 32, 20),
     new THREE.MeshBasicMaterial({ color: '#ff6f9a', transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -437,13 +439,13 @@ export function createScene(canvas) {
   const banner = canvasTex(1024, 128, (g, w, h) => {
     g.fillStyle = '#150d1c'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#d9c9a4'; g.font = `800 76px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    [...'迎春正月大戦迎春'].forEach((ch, i) => g.fillText(ch, 64 + i * 128, h / 2 + 4));
+    [...'迎春おせち迎春'].forEach((ch, i) => g.fillText(ch, 128 + i * 128, h / 2 + 4));
   });
   mesh(new THREE.PlaneGeometry(16, 2), mat('#ffffff', { map: banner }), 0, 7.6, WZ + 1, scene, false);
   for (const [x, t] of [[-3.6, '謹賀'], [3.6, '新年']]) { const s = scroll(t); s.position.set(x, 3.4, WZ + 0.8); scene.add(s); }
 
   const lanterns = [];
-  for (const [x, y, z, t] of [[-6.3, 5.2, -9, '大'], [6.3, 5.2, -9, '戦'], [-2.6, 7, -13, '福'], [2.6, 7, -13, '春']]) {
+  for (const [x, y, z, t] of [[-6.3, 5.2, -9, '重'], [6.3, 5.2, -9, '箱'], [-2.6, 7, -13, '福'], [2.6, 7, -13, '春']]) {
     const l = lantern(t); l.position.set(x, y, z); scene.add(l); lanterns.push(l);
   }
 

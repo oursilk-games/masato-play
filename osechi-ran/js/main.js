@@ -12,7 +12,7 @@ const store = {
 
 // wait briefly for the brush font so canvas textures use it
 try {
-  await Promise.race([document.fonts.load('800 100px "Shippori Mincho B1"', '寿正月大戦福春謹賀新年迎'), new Promise(r => setTimeout(r, 2500))]);
+  await Promise.race([document.fonts.load('800 100px "Shippori Mincho B1"', '寿重箱福春謹賀新年迎おせちバトルロワイヤル'), new Promise(r => setTimeout(r, 2500))]);
 } catch { /* system mincho is fine */ }
 
 const world = createScene(canvas);
@@ -189,8 +189,8 @@ function showResult() {
     $('again').textContent = 'もう一番';
   }
   $('stats').textContent = `激突 ${tally.hits}回　大激突 ${tally.big}回　最高 ${store.get()}連勝`;
-  resultText = `正月大戦：${me}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
-  $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #正月大戦');
+  resultText = `おせちバトルロワイヤル：${me}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
+  $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   $('copy').textContent = '結果をコピー';
   match.won = won;
 }
