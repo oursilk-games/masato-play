@@ -532,7 +532,7 @@ function makeIseEbi() {
 }
 
 // Long serving chopsticks and the arm of whoever at the table is nearest to the prey.
-function makeServer(people) {
+function makeServer(people, taken) {
   const g = new THREE.Group(); g.visible = false;
   const rod = (ra, rb, material) => mesh(new THREE.CylinderGeometry(rb, ra, 1, 14), material, 0, 0, 0, g, false);
   const knob = (r, material) => mesh(new THREE.SphereGeometry(r, 16, 12), material, 0, 0, 0, g, false);
@@ -552,14 +552,16 @@ function makeServer(people) {
   // h is the match's chopstick state; returns where the tips are, or null when nobody is reaching
   function serve(h, dt) {
     if (!h || h.state === 'idle' || away > 1.6) {
-      if (who) who.userData.right.visible = true;
+      if (who) { who.userData.right.visible = true; taken.delete(who); }
       g.visible = false;
       if (!h || h.state === 'idle') { who = null; away = 0; }
       return null;
     }
     if (!who) {
       const near = p => Math.hypot(p.position.x - h.x, p.position.z - h.z);
-      who = people.filter(p => p.position.z < -5).reduce((a, b) => (near(b) < near(a) ? b : a));
+      const free = people.filter(p => p.position.z < -5 && !taken.has(p));
+      if (!free.length) return null;
+      who = free.reduce((a, b) => (near(b) < near(a) ? b : a)); taken.add(who);
       const { cloth, skin } = who.userData;
       for (const m of [upper, fore, shoulderBall, elbowBall]) m.material = cloth;
       for (const m of [wrist, palm, ...fingers]) m.material = skin;
@@ -672,11 +674,15 @@ export function createScene(canvas) {
   const motes = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#ffb868', size: 0.06, transparent: true, opacity: 0.6 }));
   scene.add(motes);
 
-  const server = makeServer(people); scene.add(server.group);
+  const taken = new Set(), servers = [0, 1, 2].map(() => makeServer(people, taken));
+  for (const sv of servers) scene.add(sv.group);
+  const serve = (list, dt) => servers.map((sv, i) => sv.serve(list?.[i], dt));
   const iseebi = makeIseEbi(); scene.add(iseebi.group);
   const danger = new THREE.Mesh(new THREE.RingGeometry(0.72, 1.0, 48),
     new THREE.MeshBasicMaterial({ color: '#ff2a12', transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-  danger.rotation.x = -Math.PI / 2; danger.position.y = 0.05; danger.visible = false; scene.add(danger);
+  danger.rotation.x = -Math.PI / 2; danger.position.y = 0.05; danger.visible = false;
+  const dangers = [danger, danger.clone(), danger.clone()];
+  scene.add(...dangers);
 
   // aiming arrow
   const arrow = new THREE.Group();
@@ -858,5 +864,5 @@ export function createScene(canvas) {
     return ray.ray.intersectPlane(ground, V());
   };
 
-  return { fx, setShots, scene, resize, update, burst, pick, serve: server.serve, boss: iseebi.show, plate, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

@@ -141,6 +141,8 @@
   #result.served #again { margin-top: 2px; }
   #result.served #rank { margin: auto auto 2px; } #result.served #rank .pips { display: none; }
   #result.served #rank b { font-size: 20px; } #result.served .sub { margin-bottom: 4%; }
+  #tests { display: flex; justify-content: center; gap: 8px; margin-top: 6px; } #tests[hidden] { display: none; }
+  #tests button { font-size: 12px; border: 1px dashed #e2b866; padding: 3px 10px; }
   #error { padding: 40px 24px; line-height: 2; }
   #keys { position: fixed; z-index: 2; left: 8px; bottom: 76px; padding: 10px 12px; font-size: 13px; line-height: 2; background: rgba(12,5,2,.82); border: 1px solid rgba(226,184,102,.6); pointer-events: none; }
   #keys b { display: block; color: #e2b866; letter-spacing: .2em; text-align: center; }
@@ -176,6 +178,7 @@
       <div id="skill"></div>
       <button class="red" id="start">いざ勝負</button>
       <button class="plain" id="online-open">ネット対戦</button>
+      <div id="tests" hidden><button id="test-ebi">テスト：伊勢海老</button><button id="test-hashi">テスト：箸3人</button></div>
       <button id="to-top">タイトルにもどる</button>
     </div>
   </div>

@@ -18,7 +18,6 @@ try {
 
 const world = createScene(canvas);
 // mouse and keyboard machines get the key list on screen
-S.rig.boss = new URLSearchParams(location.search).has('ebi');  // ?ebi=1 forces the lobster raid
 const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
 document.body.classList.toggle('pc', isPC);
 // online state: the net module, my room and what came in from the host
@@ -60,7 +59,7 @@ function newMatch(made) {
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
   world.setShots([]); $('cutin').classList.remove('go');
-  world.serve(null); world.boss(null); world.plate(null); $('alarm').hidden = $('raid').hidden = true; $('result').classList.remove('served'); world.danger.visible = false;
+  world.serve(null, 0); for (const r of world.dangers) r.visible = false; world.boss(null); world.plate(null); $('alarm').hidden = $('raid').hidden = true; $('result').classList.remove('served'); 
 }
 
 function toTitle() {
@@ -161,7 +160,7 @@ function handle(e) {
   } else if (e.type === 'volley') {
     A.whoosh(); A.taiko(0.6); world.fx('ring', e.x, e.z, '#fff27a', 1.6); world.burst(e.x, 0.5, e.z, 40, 7, '#fff27a');
   } else if (e.type === 'warn') {
-    A.warn(); caption('箸が、来る。<br><small>連打で逃げろ</small>', 1.6);
+    A.warn(); caption(`箸が、来る。${e.hands > 1 ? `<b>${e.hands}人同時！</b>` : '<br>'}<small>連打で逃げろ</small>`, 1.6);
   } else if (e.type === 'boss-warn') {
     A.siren(); A.taiko(1); world.shake(0.6);
   } else if (e.type === 'boss-land') {
@@ -214,7 +213,7 @@ function showResult() {
     $('again').textContent = roomMode === 'random' ? '次の相手を探す' : '同じ部屋でもう一番';
   } else if (won) {
     A.win();
-    if (round > store.get()) store.set(round);
+    if (!match.test && round > store.get()) store.set(round);
     $('verdict').textContent = `${round}連勝`;
     $('story').textContent = `${mine}、今年の主役。\n${round >= 3 ? '親戚一同が、こちらを見ている。' : 'だが、お重はまだ荒れている。'}`;
     $('again').textContent = '次の番へ';
@@ -236,12 +235,12 @@ function showResult() {
   if (!won && match.online) $('story').textContent = `${mine}は、お皿へ。`;
   $('alarm').hidden = $('raid').hidden = true;
   // friends' rooms don't move the rank, or two friends could trade wins up the ladder
-  const ranked = !match.online || roomMode === 'random';
+  const ranked = !match.test && (!match.online || roomMode === 'random');
   const box = $('rank');
-  if (!ranked) { box.innerHTML = '友達との対戦は、ランクが変わりません'; return; }
+  if (!ranked) { box.innerHTML = match.test ? 'テストの試合は、ランクが変わりません' : '友達との対戦は、ランクが変わりません'; return; }
   const humans = match.fighters.filter(f => f.human && !f.clone).length;
-  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', round, match.boss.beaten ? 50 : 0);
-  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">${r.change >= 0 ? '+' : ''}${r.change}点${r.bonus ? '（伊勢海老討伐 +50）' : ''}</span>${R.card(r.after)}`;
+  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', round, match.boss.beaten ? 100 : 0);
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">${r.change >= 0 ? '+' : ''}${r.change}点${r.bonus ? '（伊勢海老討伐 +100）' : ''}</span>${R.card(r.after)}`;
   resultText += `ランク「${R.rankName(r.after)}」`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   if (r.up > 0) { pop('昇格！'); A.win(); }
@@ -269,6 +268,27 @@ $('to-top').onclick = () => { choosing = false; toTitle(); };
 $('prev').onclick = () => turn(-1);
 $('next').onclick = () => turn(1);
 $('start').onclick = () => { A.unlock(); A.taiko(); round = 1; toAim(); };
+
+// Test buttons for the owner only. They appear after opening the site once with ?test=<secret word>;
+// the code holds just the word's hash, so reading it does not give the word away.
+const TEST_HASH = '6ac5f66e01564a86265199679fce1f6208b5eb78c5fd7b08065f06c3cb725b01';
+async function unlockTests() {
+  let word = new URLSearchParams(location.search).get('test');
+  try { word ||= localStorage.getItem('osechi-test'); } catch { /* private mode */ }
+  if (!word || !crypto.subtle) return;
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(word));
+  if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== TEST_HASH) return;
+  try { localStorage.setItem('osechi-test', word); } catch { /* this visit only */ }
+  $('tests').hidden = false;
+}
+function testMatch(rig) {
+  A.unlock(); A.taiko(); round = 1;
+  Object.assign(S.rig, rig); toAim(); match.test = true;
+  Object.assign(S.rig, { boss: false, hashi: 0 });
+}
+$('test-ebi').onclick = () => testMatch({ boss: true });
+$('test-hashi').onclick = () => testMatch({ hashi: 35 });
+unlockTests();
 $('again').onclick = () => {
   A.unlock();
   if (match.online) return againOnline();
@@ -407,7 +427,6 @@ function hostLoop(r) {
 const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'gauge', 'dash', 'guard', 'big', 'giant', 'vortex', 'combo'];
 const round2 = v => Math.round(v * 100) / 100;
 function snapshot() {
-  const h = match.hashi;
   return {
     n: feed.n, kinds: feed.kinds, humans: feed.humans, ev: feed.ev.map(x => [x.i, x.e]),
     time: round2(match.time), over: match.over, winner: match.winner ? match.winner.id : -1,
@@ -415,7 +434,7 @@ function snapshot() {
     shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
     bolts: match.bolts.map(b => ({ x: round2(b.x), z: round2(b.z) })),
     raided: round2(match.raided), boss: { hp: Math.ceil(match.boss.hp), beaten: match.boss.beaten, state: match.boss.state, t: round2(match.boss.t), x: round2(match.boss.x), z: round2(match.boss.z), vx: round2(match.boss.vx), vz: round2(match.boss.vz) },
-    hashi: { state: h.state, t: round2(h.t), x: round2(h.x), z: round2(h.z), caught: h.caught ? h.caught.id : -1 },
+    hashi: match.hashi.map(h => ({ state: h.state, t: round2(h.t), x: round2(h.x), z: round2(h.z), caught: h.caught ? h.caught.id : -1 })),
   };
 }
 
@@ -447,7 +466,7 @@ function receive(s) {
     f.to = { x: v[0], z: v[1] };
   });
   match.time = s.time; match.shots = s.shots; match.bolts = s.bolts; match.boss = s.boss; match.raided = s.raided;
-  match.hashi = { ...s.hashi, caught: match.fighters[s.hashi.caught] };
+  match.hashi = s.hashi.map(h => ({ ...h, caught: match.fighters[h.caught] }));
   match.over = s.over; match.winner = match.fighters[s.winner] || null;
   for (const [i, text] of s.ev) {
     if (i <= heard) continue;
@@ -535,16 +554,21 @@ function pose(dt) {
   });
 
   world.boss(match.boss, time);
-  const h = match.hashi, tip = world.serve(h, dt);
-  world.danger.visible = h.state === 'warn';
-  if (h.state === 'warn') {
-    world.danger.position.set(h.x, 0.06, h.z);
-    world.danger.material.opacity = 0.55 + 0.45 * Math.sin(time * 18);
-    world.danger.scale.setScalar(1 + Math.max(0, h.t - 0.7) * 0.7);
-  } else if (h.state === 'leave' && h.caught && tip) meshes[h.caught.id].position.set(tip.x, tip.y - 0.2, tip.z);
-  // eaten: once it has reached the mouth it is gone
-  if (h.state === 'leave' && h.caught && !tip) meshes[h.caught.id].visible = false;
-  if (h.state === 'idle') match.fighters.forEach((f, i) => { if (meshes[i].userData.grabbed) meshes[i].visible = false; });
+  const tips = world.serve(match.hashi, dt);
+  match.hashi.forEach((h, i) => {
+    const ring = world.dangers[i], tip = tips[i];
+    ring.visible = h.state === 'warn';
+    if (h.state === 'warn') {
+      ring.position.set(h.x, 0.06 + i * 0.002, h.z);
+      ring.material.opacity = 0.55 + 0.45 * Math.sin(time * 18);
+      ring.scale.setScalar(1 + Math.max(0, h.t - 0.7) * 0.7);
+    } else if (h.state === 'leave' && h.caught) {
+      // carried to the mouth, then gone
+      if (tip) meshes[h.caught.id].position.set(tip.x, tip.y - 0.2, tip.z);
+      else meshes[h.caught.id].visible = false;
+    }
+  });
+  if (match.hashi.every(h => h.state === 'idle')) match.fighters.forEach((f, i) => { if (meshes[i].userData.grabbed) meshes[i].visible = false; });
 
   for (let i = falling.length - 1; i >= 0; i--) {
     const d = falling[i];
@@ -604,7 +628,7 @@ function tick(dt, draw = true) {
   if (draw) {
     const p = me();
     world.update(dt, time, {
-      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.state !== 'idle' || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
+      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
       watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }

@@ -52,9 +52,9 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
   });
   return {
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
-    hashi: { state: 'idle', t: 9 + rand() * 4, x: 0, z: 0 },
+    hashi: [0, 1, 2].map(() => ({ state: 'idle', t: 0, x: 0, z: 0 })), hashiWait: rig.hashi ? 2 : 9 + rand() * 4, hashiSkip: rig.hashi,
     steer: null, shots: [], bolts: [],
-    raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 3 + rand() * 2, x: 0, z: 0, vx: 0, vz: 0 },
+    raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: rig.boss ? 0.5 : 3 + rand() * 2, x: 0, z: 0, vx: 0, vz: 0 },
   };
 }
 
@@ -296,7 +296,7 @@ function collide(m, a, b) {
 // A giant Ise lobster drops in as a rare raid: everyone stops fighting and takes it on together.
 export const BOSS_R = 1.5;
 export const BOSS_HP = 460;
-export const rig = { boss: false };  // force the raid, for trying it out
+export const rig = { boss: false, hashi: 0 };  // for the owner's test matches: force the raid, or skip ahead for chopsticks
 export const raid = m => m.boss.state !== 'wait' && m.boss.state !== 'gone' && m.boss.state !== 'leave';
 
 function hurt(m, amount) {
@@ -356,18 +356,32 @@ function stepBoss(m, dt) {
 
 const BUSY_HASHI = 20;  // seconds; after this the chopsticks come far more often
 
+// Up to three people reach at once: one until 20s, two from then, three from 35s.
+const HASHI_WAVES = [0, BUSY_HASHI, 35];  // seconds at which each extra pair of chopsticks joins
+
 function stepHashi(m, dt) {
-  const h = m.hashi;
+  const clock = m.time - m.raided + m.hashiSkip;
+  if (m.hashi.every(h => h.state === 'idle')) {
+    m.hashiWait -= dt;
+    if (clock > BUSY_HASHI) m.hashiWait = Math.min(m.hashiWait, 3);
+    if (m.hashiWait > 0) return;
+    const prey = real(m);
+    const hands = Math.min(HASHI_WAVES.filter(t => clock >= t).length, prey.length);
+    if (!hands) return;
+    for (let i = 0; i < hands; i++) {
+      const target = prey.splice(Math.floor(m.rand() * prey.length), 1)[0];
+      Object.assign(m.hashi[i], { state: 'warn', t: 1.7, target, x: target.x, z: target.z });
+    }
+    m.events.push({ type: 'warn', hands });
+    return;
+  }
+  for (const h of m.hashi) if (h.state !== 'idle') stepHand(m, h, dt);
+  if (m.hashi.every(h => h.state === 'idle')) m.hashiWait = clock > BUSY_HASHI ? 1.5 + m.rand() * 1.5 : 8 + m.rand() * 5;
+}
+
+function stepHand(m, h, dt) {
   h.t -= dt;
-  if (h.state === 'idle' && m.time > BUSY_HASHI) h.t = Math.min(h.t, 3);
-  if (h.state === 'idle') {
-    if (h.t > 0) return;
-    const alive = real(m);
-    const target = alive[Math.floor(m.rand() * alive.length)];
-    if (!target) return;
-    h.state = 'warn'; h.t = 1.7; h.target = target; h.x = target.x; h.z = target.z;
-    m.events.push({ type: 'warn' });
-  } else if (h.state === 'warn') {
+  if (h.state === 'warn') {
     // follows its prey, then stops so there is time to get away
     if (h.t > 0.75 && h.target.alive) {
       const k = Math.min(1, dt * 5);
@@ -383,9 +397,7 @@ function stepHashi(m, dt) {
     if (caught) eliminate(m, caught, 'grab');
     else m.events.push({ type: 'miss' });
     h.state = 'leave'; h.t = 1.0; h.caught = caught;
-  } else if (h.t <= 0) {
-    h.state = 'idle'; h.t = m.time > BUSY_HASHI ? 1.5 + m.rand() * 1.5 : 8 + m.rand() * 5; h.caught = null;
-  }
+  } else if (h.t <= 0) { h.state = 'idle'; h.caught = null; }
 }
 
 export function step(m, dt) {
@@ -459,7 +471,7 @@ export function step(m, dt) {
       if (f.think <= 0) { useSpecial(m, f); f.think = 0.4 + m.rand() * 1.8; }
     }
   }
-  if (co) { m.hashi.state = 'idle'; m.hashi.t = Math.max(m.hashi.t, 4); }
+  if (co) { for (const h of m.hashi) { h.state = 'idle'; h.caught = null; } m.hashiWait = Math.max(m.hashiWait, 4); }
   else stepHashi(m, dt);
   stepBoss(m, dt);
 
