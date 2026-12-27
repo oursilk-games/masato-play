@@ -80,7 +80,7 @@ function toAim() {
   $('hint').hidden = false;
   countdown = 2.4; said = 4;
   updateCount();
-  caption(`<b>第${'一二三四五六七八九十'[round - 1] || round}番</b>${round === 1 ? 'まだ、だれも本気ではない。' : '相手の目つきが変わった。'}`, 2.2);
+  caption(`<b>第${'一二三四五六七八九十'[round - 1] || round}番</b>${round === 1 ? '' : '相手の目つきが変わった。'}`, 2.2);
 }
 function accel() {
   if (phase !== 'fight') return;
