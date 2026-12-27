@@ -204,8 +204,7 @@ function onlooker({ kimono, obi, hair, x, z, size, man, bun, tails, balding }) {
   for (const s of [-1, 1]) ball(head, skin, 0.045, s * 0.055, -0.14, 0.6);
   const pupils = [];
   for (const s of [-1, 1]) {
-    ball(head, eye, 0.085, s * 0.2, 0.05, 0.5, 1.15, 0.62, 0.7);
-    const iris = ball(head, dark, 0.042, s * 0.2, 0.045, 0.562); iris.userData.moves = true; pupils.push(iris);
+    ball(head, eye, 0.095, s * 0.2, 0.05, 0.505, 1.15, 0.65, 0.7);  // blank white eyes
     tube(head, dark, [[s * 0.09, 0.07, 0.55], [s * 0.2, 0.115, 0.58], [s * 0.31, 0.07, 0.52]], 0.014);  // upper lid
     tube(head, locks, [[s * 0.07, 0.19, 0.57], [s * 0.2, 0.235, 0.57], [s * 0.34, 0.19, 0.5]], man ? 0.028 : 0.017);
   }
