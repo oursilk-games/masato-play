@@ -318,7 +318,7 @@ export function step(m, dt) {
       const dx = m.steer.x - f.x, dz = m.steer.z - f.z, d = len(dx, dz);
       if (d > 0.2) { ax += dx / d * 8; az += dz / d * 8; }
     }
-    const air = f.y > 0.05 || f.vy > 0;
+    const air = f.y > 0 || f.vy > 0;  // anything above the floor still has to come down
     if (air) { ax = 0; az = 0; }
     const damp = Math.exp(-(air || f.dash > 0 ? 0.25 : 1.1) * dt);
     f.vx = (f.vx + ax * dt) * damp; f.vz = (f.vz + az * dt) * damp;
