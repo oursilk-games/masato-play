@@ -358,15 +358,35 @@ export function makeFighter(kind, isPlayer) {
     new THREE.MeshBasicMaterial({ map: trail, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; root.add(ring);
   if (isPlayer) {
-    const mark = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.6, 4),
-      new THREE.MeshBasicMaterial({ color: '#ff1408', toneMapped: false, fog: false, depthTest: false, transparent: true }));
-    mark.renderOrder = 10;  // never hidden behind anything
-    mark.rotation.x = Math.PI; mark.position.y = 1.85; root.add(mark);
+    // unmissable: a name tag and a big arrow over you, a red ring under you
+    const over = (material, order) => { material.depthTest = false; material.transparent = true; material.toneMapped = false; material.fog = false; return order; };
+    const mark = new THREE.Group(); mark.position.y = 2; root.add(mark);
+    for (const [color, k, order] of [['#ffffff', 1.3, 10], ['#ff0d00', 1, 11]]) {
+      const m = new THREE.MeshBasicMaterial({ color });
+      over(m);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42 * k, 0.7 * k, 24), m);
+      cone.rotation.x = Math.PI; cone.renderOrder = order; mark.add(cone);
+    }
+    const tag = canvasTex(256, 112, (g, w, h) => {
+      g.fillStyle = '#e00f00'; g.strokeStyle = '#fff'; g.lineWidth = 9;
+      g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 28); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.font = `800 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('あなた', w / 2, h / 2 + 4);
+    });
+    const sm = new THREE.SpriteMaterial({ map: tag }); over(sm);
+    const label = new THREE.Sprite(sm); label.scale.set(1.7, 0.74, 1); label.position.y = 0.9; label.renderOrder = 12; mark.add(label);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.86, 1.12, 48),
+      new THREE.MeshBasicMaterial({ color: '#ff0d00', toneMapped: false, depthWrite: false }));
+    halo.position.z = 0.02; ring.add(halo);
+    const edge = new THREE.Mesh(new THREE.RingGeometry(1.12, 1.24, 48),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, depthWrite: false }));
+    edge.position.z = 0.02; ring.add(edge);  // red alone is lost on the red floor
+    root.userData.mark = mark;
   }
   const shield = new THREE.Mesh(new THREE.SphereGeometry(0.98, 32, 20),
     new THREE.MeshBasicMaterial({ color: '#ff6f9a', transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
   shield.position.y = 0.4; shield.visible = false; root.add(shield);
-  root.userData = { tilt, spin, ring, shield, angle: rnd() * 6 };
+  root.userData = { ...root.userData, tilt, spin, ring, shield, angle: rnd() * 6 };
   return root;
 }
 
