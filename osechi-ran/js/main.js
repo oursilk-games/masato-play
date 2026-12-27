@@ -1,0 +1,294 @@
+// Screens, input and the frame loop.
+import { createScene, makeFighter } from './scene.js';
+import * as S from './sim.js';
+import * as A from './audio.js';
+
+const $ = id => document.getElementById(id);
+const stage = $('stage'), canvas = $('view');
+const store = {
+  get: () => { try { return Number(localStorage.getItem('osechi-best')) || 0; } catch { return 0; } },
+  set: v => { try { localStorage.setItem('osechi-best', v); } catch { /* private mode */ } },
+};
+
+// wait briefly for the brush font so canvas textures use it
+try {
+  await Promise.race([document.fonts.load('800 100px "Shippori Mincho B1"', '寿重乱福春謹賀新年迎お'), new Promise(r => setTimeout(r, 2500))]);
+} catch { /* system mincho is fine */ }
+
+const world = createScene(canvas);
+let phase = 'title', pick = 0, round = 1, match = null, meshes = [], drag = null;
+let time = 0, freeze = 0, slow = 0, focus = null, overAt = 0, excited = 0, captionT = 0, popT = 0;
+let tally = { hits: 0, big: 0 }, resultText = '';
+
+const show = name => { for (const id of ['title', 'hud', 'result']) $(id).hidden = id !== name; };
+const caption = (html, sec = 1.8) => { $('caption').innerHTML = html; $('caption').style.opacity = 1; captionT = sec; };
+function pop(text) {
+  const p = $('pop'); p.textContent = text; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); popT = 0.9;
+}
+
+function syncMeshes() {
+  while (meshes.length < match.fighters.length) {
+    const f = match.fighters[meshes.length];
+    const m = makeFighter(f.kind, f.isPlayer);
+    if (f.clone) m.scale.setScalar(0.68);
+    world.scene.add(m); meshes.push(m);
+  }
+}
+function newMatch() {
+  meshes.forEach(m => world.scene.remove(m)); meshes = [];
+  match = S.createMatch(S.ORDER[pick], round);
+  syncMeshes();
+  focus = null; slow = freeze = excited = overAt = 0; drag = null;
+  world.hashi.visible = world.danger.visible = world.arrow.visible = false;
+}
+
+function toTitle() {
+  phase = 'title'; round = 1; A.bgm(false); newMatch(); show('title');
+  const k = S.KINDS[S.ORDER[pick]];
+  $('name').textContent = k.name;
+  $('skill').innerHTML = `必殺「${k.special}」<br>${k.desc}`;
+  $('best').textContent = store.get() ? `最高 ${store.get()}連勝` : '最後の一つになれば勝ち';
+}
+function toAim() {
+  phase = 'aim'; newMatch(); show('hud'); tally = { hits: 0, big: 0 };
+  $('special').hidden = true;
+  $('hint').innerHTML = '<div id="power"></div>指を下に引いて、はなす<br><small>強すぎると場外へ</small>';
+  $('hint').hidden = false;
+  updateCount();
+  caption(`<b>第${'一二三四五六七八九十'[round - 1] || round}番</b>${round === 1 ? 'まだ、だれも本気ではない。' : '相手の目つきが変わった。'}`, 2.2);
+}
+function fire(vx, vz) {
+  if (phase !== 'aim') return;
+  S.launch(match, vx, vz);
+  phase = 'fight'; world.arrow.visible = false;
+  $('hint').hidden = true; $('special').hidden = false;
+  A.taiko(1); A.bgm(true); pop('発射');
+}
+function special() {
+  if (phase === 'fight') S.useSpecial(match, match.fighters[0]);
+}
+function updateCount() {
+  $('count').innerHTML = `<small>残り</small>${match.fighters.filter(f => f.alive && !f.clone).length}`;
+  $('round').textContent = round === 1 ? '第一番' : `${round - 1}連勝中`;
+}
+
+const falling = [];
+function handle(e) {
+  if (e.type === 'hit') {
+    const big = e.power > 6.5;
+    tally.hits++;
+    world.burst(e.x, 0.5, e.z, Math.min(50, 6 + e.power * 4), 2 + e.power * 0.5, big ? '#fff2b0' : '#ff9a3c');
+    A.clash(e.power);
+    if (e.a.isPlayer || e.b.isPlayer || big) world.shake(Math.min(0.5, e.power * 0.035));
+    if (big && popT <= 0) { tally.big++; freeze = 0.08; excited = 0.8; pop(e.power > 9 ? '超激突' : '大激突'); }
+  } else if (e.type === 'special') {
+    A.special();
+    pop(S.KINDS[e.f.kind].special);
+    world.burst(e.f.x, 0.6, e.f.z, 60, 5, e.f.kind === 'kamaboko' ? '#ff7aa8' : '#ffd166');
+  } else if (e.type === 'warn') {
+    A.warn(); caption('箸が、来る。', 1.6);
+  } else if (e.type === 'miss') {
+    A.taiko(0.6); world.shake(0.25);
+  } else if (e.type === 'vanish') {
+    meshes[e.f.id].visible = false;
+  } else if (e.type === 'ringout' || e.type === 'grab' || e.type === 'stop') {
+    const obj = meshes[e.f.id];
+    obj.userData.ring.visible = obj.userData.shield.visible = false;
+    if (!e.f.clone) {
+      A.out_(); world.shake(0.35); excited = 1.4;
+      const name = e.f.isPlayer ? 'あなた' : S.KINDS[e.f.kind].name;
+      caption({ ringout: `${name}、場外。`, grab: `${name}は、つままれた。`, stop: `${name}の回転が、止まった。` }[e.type]);
+      if (e.type === 'ringout') { slow = 0.7; focus = { x: e.x, z: e.z }; }
+    }
+    if (e.type === 'ringout') falling.push({ obj, v: { x: e.vx * 0.8, y: 8, z: e.vz * 0.8 } });
+    else if (e.type === 'stop') obj.userData.toppled = true;
+    else obj.userData.grabbed = true;
+    updateCount();
+  } else if (e.type === 'over') {
+    overAt = time + 1.7;
+    A.bgm(false);
+  }
+}
+
+function showResult() {
+  phase = 'result'; show('result');
+  const won = match.winner === match.fighters[0];
+  const me = S.KINDS[S.ORDER[pick]].name;
+  if (won) {
+    A.win();
+    if (round > store.get()) store.set(round);
+    $('verdict').textContent = `${round}連勝`;
+    $('story').textContent = `${me}、今年の主役。\n${round >= 3 ? '親戚一同が、こちらを見ている。' : 'だが、お重はまだ荒れている。'}`;
+    $('again').textContent = '次の番へ';
+  } else {
+    A.lose();
+    $('verdict').textContent = '敗';
+    const f = match.fighters[0];
+    $('story').textContent = f.lost === 'grab' ? `${me}は、おじさんの口へ。\nよく噛まれた。`
+      : f.lost === 'ringout' ? `${me}、畳に落ちる。\n三秒ルールは、適用されなかった。`
+      : `${me}、静かに回るのをやめた。\nそして誰も、箸をつけなかった。`;
+    $('again').textContent = 'もう一番';
+  }
+  $('stats').textContent = `激突 ${tally.hits}回　大激突 ${tally.big}回　最高 ${store.get()}連勝`;
+  resultText = `お重の乱：${me}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
+  $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #お重の乱');
+  $('copy').textContent = '結果をコピー';
+  match.won = won;
+}
+
+// input
+const floor = (x, y) => world.pick(x, y);
+function aimFrom(e) {
+  const h = canvas.clientHeight;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  const pull = Math.min(1, Math.hypot(dx, dy) / (h * 0.24));
+  const a = Math.atan2(dy, dx), v = 3 + pull * 12;
+  return { vx: -Math.cos(a) * v, vz: -Math.sin(a) * v, pull };
+}
+canvas.addEventListener('pointerdown', e => {
+  A.unlock();
+  canvas.setPointerCapture(e.pointerId);
+  if (phase === 'aim') drag = { x: e.clientX, y: e.clientY };
+  if (phase === 'fight') { drag = { x: e.clientX, y: e.clientY }; match.steer = floor(e.clientX, e.clientY); }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (phase === 'fight') match.steer = floor(e.clientX, e.clientY);
+  if (phase !== 'aim') return;
+  const { vx, vz, pull } = aimFrom(e), p = match.fighters[0], v = Math.hypot(vx, vz);
+  world.arrow.visible = pull > 0.08;
+  world.arrow.children.forEach((c, i) => {
+    const d = 0.9 + i * 0.5 * (0.4 + pull);
+    c.position.set(p.x + vx / v * d, 0.25, p.z + vz / v * d);
+    c.rotation.y = Math.atan2(-vx, -vz);
+    c.material.color.set(pull > 0.78 ? '#ff3a1c' : '#ffd27a');
+  });
+  $('power').textContent = pull > 0.08 ? (pull > 0.78 ? '危険' : pull > 0.45 ? '本気' : '様子見') : '';
+});
+const release = e => {
+  if (phase === 'aim' && drag && e.type === 'pointerup') {
+    const { vx, vz, pull } = aimFrom(e);
+    if (pull > 0.12) fire(vx, vz); else { world.arrow.visible = false; $('power').textContent = ''; }
+  }
+  drag = null; if (match) match.steer = null;
+};
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+$('special').addEventListener('click', special);
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); if (phase === 'aim') fire(0, -8); else special(); }
+});
+const turn = d => { A.unlock(); pick = (pick + d + S.ORDER.length) % S.ORDER.length; A.taiko(0.4); toTitle(); };
+$('prev').onclick = () => turn(-1);
+$('next').onclick = () => turn(1);
+$('start').onclick = () => { A.unlock(); A.taiko(); round = 1; toAim(); };
+$('again').onclick = () => { A.unlock(); round = match.won ? round + 1 : 1; toAim(); };
+$('back').onclick = toTitle;
+$('copy').onclick = () => {
+  const done = ok => { $('copy').textContent = ok ? 'コピーした' : resultText; };
+  try { navigator.clipboard.writeText(resultText).then(() => done(true), () => done(false)); } catch { done(false); }
+};
+$('mute').onclick = () => {
+  A.unlock();
+  const m = A.toggle(); $('mute').textContent = m ? '音 なし' : '音 あり';
+  if (!m && phase === 'fight') A.bgm(true);
+};
+
+// drawing
+function pose(dt) {
+  syncMeshes();
+  match.fighters.forEach((f, i) => {
+    const obj = meshes[i], u = obj.userData;
+    if (f.alive) {
+      const rate = 3 + f.spin * 0.19 + (f.dash > 0 ? 14 : 0);
+      // the face keeps turning back to the camera often enough to be read
+      u.angle += rate * dt * (phase === 'fight' ? 1 : 0);
+      u.spin.rotation.y = phase === 'fight' ? u.angle : 0;
+      const wobble = Math.max(0, 1 - f.spin / 40) * 0.38;
+      u.tilt.rotation.set(Math.sin(time * 9 + i) * wobble + f.vz * 0.02, 0, Math.cos(time * 9 + i) * wobble - f.vx * 0.02);
+      const squash = Math.sin(time * 14 + i * 2) * 0.025;
+      u.tilt.scale.set(1 + squash, 1 - squash, 1 + squash);
+      obj.position.set(f.x, 0, f.z);
+      const size = (f.clone ? 0.68 : 1) * (f.big > 0 ? 1.3 : 1);
+      obj.scale.setScalar(obj.scale.x + (size - obj.scale.x) * Math.min(1, dt * 10));
+      u.ring.material.opacity = phase === 'fight' ? f.spin / 100 : 0.15;
+      u.ring.rotation.z -= rate * dt * 0.8;
+      u.ring.scale.setScalar(S.KINDS[f.kind].r / 0.66);
+      u.shield.visible = f.guard > 0;
+      if (phase === 'fight' && f.dash > 0) world.burst(f.x, 0.4, f.z, 3, 1.5, '#ff7a30');
+    } else if (u.toppled) {
+      u.tilt.rotation.x += (1.45 - u.tilt.rotation.x) * Math.min(1, dt * 5);
+      u.ring.visible = false;
+      obj.position.y -= dt * 0.12;
+      if (obj.position.y < -0.5) obj.visible = false;
+    }
+  });
+
+  const h = match.hashi, g = world.hashi;
+  world.danger.visible = h.state === 'warn';
+  g.visible = h.state !== 'idle';
+  if (h.state === 'warn') {
+    world.danger.position.set(h.x, 0.06, h.z);
+    world.danger.material.opacity = 0.55 + 0.45 * Math.sin(time * 18);
+    world.danger.scale.setScalar(1 + Math.max(0, h.t - 0.7) * 0.7);
+    g.position.set(h.x, 0.3 + Math.min(1, h.t / 0.45) * 2.6 + Math.max(0, h.t - 1.2) * 14, h.z);
+    g.userData.s1.rotation.z = -0.16; g.userData.s0.rotation.z = 0.16;
+  } else if (h.state === 'leave') {
+    g.position.y += dt * 12 * Math.max(0, 0.8 - h.t);
+    g.userData.s1.rotation.z = -0.04; g.userData.s0.rotation.z = 0.04;
+    if (h.caught) meshes[h.caught.id].position.set(g.position.x, g.position.y - 0.2, g.position.z);
+  }
+
+  for (let i = falling.length - 1; i >= 0; i--) {
+    const d = falling[i];
+    d.v.y -= 22 * dt;
+    d.obj.position.x += d.v.x * dt; d.obj.position.y += d.v.y * dt; d.obj.position.z += d.v.z * dt;
+    d.obj.rotation.x += dt * 9; d.obj.rotation.z += dt * 6;
+    if (d.obj.position.y < -4 || !d.obj.parent) { d.obj.visible = false; falling.splice(i, 1); }
+  }
+}
+
+function tick(dt, draw = true) {
+  time += dt;
+  captionT -= dt; if (captionT <= 0) $('caption').style.opacity = 0;
+  popT -= dt; excited -= dt;
+  let g = dt;
+  if (freeze > 0) { freeze -= dt; g = 0; }
+  else if (slow > 0) { slow -= dt; g = dt * 0.3; if (slow <= 0) focus = null; }
+
+  if (phase === 'fight') {
+    if (g) S.step(match, g);
+    syncMeshes();
+    for (const e of match.events.splice(0)) {
+      if (e.type === 'ringout' || e.type === 'grab' || e.type === 'stop') e.f.lost = e.type;
+      handle(e);
+    }
+    const p = match.fighters[0], btn = $('special');
+    btn.querySelector('i').style.width = p.gauge + '%';
+    btn.querySelector('span').textContent = p.gauge >= 100 ? `押せ！ ${S.KINDS[p.kind].special}` : S.KINDS[p.kind].special;
+    btn.classList.toggle('ready', p.gauge >= 100);
+    if (match.time > S.SUDDEN_DEATH && !match.sudden) { match.sudden = true; caption('<b>延長戦</b>お重が、傾きはじめた。'); A.taiko(); }
+    if (match.over && time > overAt) showResult();
+  }
+  pose(g);
+  if (draw) {
+    const p = match.fighters[0];
+    world.update(dt, time, {
+      title: phase === 'title', focus, excited: excited > 0 || phase === 'title',
+      watch: phase === 'title' ? null : p.alive ? p : match.fighters.find(f => f.alive),
+    });
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!window.__manual) tick(dt);
+  requestAnimationFrame(frame);
+}
+new ResizeObserver(() => world.resize()).observe(stage);
+world.resize();
+toTitle();
+window.__ready = true;
+window.__game = { tick, fire, special, get match() { return match; }, get phase() { return phase; } };
+requestAnimationFrame(frame);

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>お重の乱</title>
+<meta name="claude:search" content="お重の乱は、おせちの具がコマのように回ってぶつかり合う縦画面の3Dバトルゲーム。指で引っぱって発射し、必殺技を使い、巨大な箸をよけて最後の一つを目指す。暗い和室、提灯、漆の重箱の見た目。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #000; }
+  body { font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Noto Serif JP", serif; color: #f4e8cf; display: flex; justify-content: center; }
+  #stage { position: relative; width: min(100%, 62vh); height: 100%; overflow: hidden; touch-action: none; }
+  canvas { width: 100%; height: 100%; display: block; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 52%, transparent 45%, rgba(10,3,0,.78) 100%); }
+  .layer { position: absolute; inset: 0; pointer-events: none; text-shadow: 0 2px 12px #000, 0 0 3px #000; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; pointer-events: auto; text-shadow: inherit; }
+
+  #title h1 { position: absolute; top: 5%; right: 8%; writing-mode: vertical-rl; font-size: clamp(64px, 12vh, 112px); font-weight: 800; letter-spacing: .04em; line-height: 1; }
+  #title p.tag { position: absolute; top: 8%; right: calc(8% + clamp(84px, 15.5vh, 142px)); writing-mode: vertical-rl; font-size: 17px; letter-spacing: .45em; }
+  #choose { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; background: linear-gradient(transparent, rgba(10,3,0,.85) 30%); padding-top: 34px; }
+  #choose .best { color: #e2b866; font-size: 15px; }
+  #picker { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 4px 0; }
+  #picker button { font-size: 32px; padding: 6px 22px; }
+  #name { font-size: 34px; font-weight: 800; min-width: 4em; }
+  #skill { font-size: 14px; min-height: 3em; line-height: 1.5; padding: 0 12px; }
+  .red { background: #8d1a10; border: 2px solid #c9543a; box-shadow: inset 0 0 24px rgba(0,0,0,.5), 0 6px 20px rgba(0,0,0,.6); font-size: 28px; font-weight: 800; letter-spacing: .25em; padding: 10px 34px; margin-top: 8px; }
+
+  #top { position: absolute; top: 2.5%; left: 0; right: 0; text-align: center; }
+  #count { font-size: 46px; font-weight: 800; line-height: 1.1; }
+  #count small { font-size: 18px; margin: 0 6px; }
+  #round { color: #e2b866; font-size: 14px; border-top: 1px solid rgba(244,232,207,.6); display: inline-block; padding: 2px 34px 0; }
+  #caption { position: absolute; top: 15%; left: 0; right: 0; text-align: center; font-size: 21px; font-weight: 600; letter-spacing: .12em; opacity: 0; transition: opacity .25s; }
+  #caption b { display: block; font-size: 34px; }
+  #pop { position: absolute; top: 28%; left: 0; right: 0; text-align: center; font-size: 36px; font-weight: 800; color: #ffd166; }
+  #pop.go { animation: pop .9s ease-out both; }
+  @keyframes pop { 0% { opacity: 0; transform: scale(2.2); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+  #special { position: absolute; bottom: 4%; left: 50%; transform: translateX(-50%); width: min(78%, 320px); padding: 12px 0; font-size: 24px; font-weight: 800; border: 2px solid rgba(226,184,102,.7); background: rgba(20,8,4,.75); overflow: hidden; }
+  #special i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(226,184,102,.3); }
+  #special span { position: relative; }
+  #special.ready { background: #9a1c10; animation: ready .8s infinite alternate; }
+  @keyframes ready { to { box-shadow: 0 0 28px 6px rgba(255,170,60,.75); } }
+  #hint { position: absolute; bottom: 6%; left: 0; right: 0; text-align: center; font-size: 18px; line-height: 1.7; }
+  #power { font-size: 30px; font-weight: 800; min-height: 1.6em; }
+
+  #result { background: rgba(8,3,1,.84); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; pointer-events: auto; }
+  #verdict { font-size: 84px; font-weight: 800; line-height: 1.1; }
+  #story { font-size: 18px; line-height: 2; white-space: pre-line; }
+  #stats { font-size: 14px; margin: 8px 0; }
+  .sub { display: flex; gap: 14px; margin-top: 12px; }
+  .sub a, .sub button { pointer-events: auto; color: inherit; text-decoration: none; border: 1px solid #8a6a44; padding: 7px 16px; font-size: 15px; }
+  #mute { position: absolute; top: 10px; right: 10px; font-size: 13px; border: 1px solid rgba(244,232,207,.4); padding: 4px 9px; }
+  #error { padding: 40px 24px; line-height: 2; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view"></canvas>
+  <div id="vignette"></div>
+
+  <div id="title" class="layer" hidden>
+    <h1>お重の乱</h1>
+    <p class="tag">正月早々、だれも譲らない</p>
+    <div id="choose">
+      <div class="best" id="best"></div>
+      <div id="picker"><button id="prev" aria-label="前の具">〈</button><div id="name"></div><button id="next" aria-label="次の具">〉</button></div>
+      <div id="skill"></div>
+      <button class="red" id="start">いざ勝負</button>
+    </div>
+  </div>
+
+  <div id="hud" class="layer" hidden>
+    <div id="top"><div id="count"></div><div id="round"></div></div>
+    <div id="pop"></div>
+    <div id="caption"></div>
+    <div id="hint"></div>
+    <button id="special"><i></i><span></span></button>
+  </div>
+
+  <div id="result" class="layer" hidden>
+    <div id="verdict"></div>
+    <div id="story"></div>
+    <div id="stats"></div>
+    <button class="red" id="again"></button>
+    <div class="sub">
+      <a id="post" target="_blank" rel="noopener">Xで見せる</a>
+      <button id="copy">結果をコピー</button>
+      <button id="back">具を選ぶ</button>
+    </div>
+  </div>
+
+  <button id="mute">音 あり</button>
+  <div id="error" class="layer" hidden>読み込めませんでした。通信を確認して、ページを開き直してください。</div>
+</div>
+<script>
+  // shown if the 3D library cannot load
+  window.addEventListener('error', function () { if (!window.__ready) document.getElementById('error').hidden = false; }, true);
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+// All sound is synthesised here, so there are no audio files to license.
+let ctx, out, noise, timer, beat = 0, muted = false;
+
+export function unlock() {
+  try {
+    if (!ctx) {
+      ctx = new AudioContext();
+      out = ctx.createDynamicsCompressor(); out.connect(ctx.destination);
+      noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    ctx.resume();
+  } catch { ctx = null; }
+}
+export function toggle() { muted = !muted; if (muted) bgm(false); return muted; }
+
+function env(gain, t, dur) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  g.connect(out); return g;
+}
+function tone(freq, dur, gain, type = 'sine', to, delay = 0) {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime + delay, o = ctx.createOscillator();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  o.connect(env(gain, t, dur)); o.start(t); o.stop(t + dur);
+}
+function hiss(freq, q, dur, gain) {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+  s.buffer = noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+  s.connect(f); f.connect(env(gain, t, dur)); s.start(t, Math.random() * 0.5); s.stop(t + dur);
+}
+
+export const taiko = (g = 0.9) => { tone(120, 0.55, g, 'sine', 45); hiss(220, 1, 0.12, g * 0.5); };
+const koto = (f, g = 0.12, delay = 0) => { tone(f, 1.1, g, 'triangle', f * 0.995, delay); tone(f * 2.01, 0.4, g * 0.35, 'sine', null, delay); };
+export const clash = p => { hiss(2600 + Math.random() * 2000, 6, 0.09, Math.min(0.9, 0.15 + p * 0.09)); tone(900 + Math.random() * 500, 0.16, 0.08, 'square', 300); if (p > 6) taiko(0.7); };
+export const special = () => { [587, 784, 880, 1175].forEach((f, i) => koto(f, 0.18, i * 0.05)); hiss(1200, 0.7, 0.4, 0.3); };
+export const warn = () => { tone(150, 1.6, 0.18, 'sawtooth', 190); tone(159, 1.6, 0.18, 'sawtooth', 200); };
+export const out_ = () => { tone(700, 0.7, 0.25, 'sine', 120); taiko(1); };
+export const win = () => [294, 392, 440, 587, 784].forEach((f, i) => koto(f, 0.22, i * 0.13));
+export const lose = () => [440, 415, 311, 294].forEach((f, i) => koto(f, 0.2, i * 0.28));
+
+// battle loop in the in-scale: drum under a restless koto
+const SCALE = [294, 311, 392, 440, 466, 587];
+export function bgm(on) {
+  clearInterval(timer); timer = null;
+  if (!on || muted) return;
+  timer = setInterval(() => {
+    if (beat % 8 === 0 || beat % 8 === 3) taiko(0.45);
+    if (beat % 2 === 0) hiss(6000, 2, 0.04, 0.08);
+    if ([0, 3, 4, 6].includes(beat % 8)) koto(SCALE[(beat * 5 + (beat >> 3)) % SCALE.length] / (beat % 8 === 0 ? 2 : 1), 0.09);
+    beat++;
+  }, 190);
+}
