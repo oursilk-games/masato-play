@@ -21,7 +21,8 @@ const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
 document.body.classList.toggle('pc', isPC);
 let phase = 'title', pick = 0, round = 1, match = null, meshes = [], drag = null;
 let time = 0, freeze = 0, slow = 0, focus = null, overAt = 0, excited = 0, captionT = 0, popT = 0;
-let tally = { hits: 0, big: 0 }, resultText = '', countdown = 0, said = 4;
+let mode = 'timing';
+let tally = { hits: 0, big: 0, just: 0 }, resultText = '', countdown = 0, said = 4;
 
 const show = name => {
   for (const id of ['title', 'hud', 'result']) $(id).hidden = id !== name;
@@ -42,7 +43,9 @@ function syncMeshes() {
 }
 function newMatch() {
   meshes.forEach(m => world.scene.remove(m)); meshes = [];
-  match = S.createMatch(S.ORDER[pick], round);
+  match = S.createMatch(S.ORDER[pick], round, Math.random, mode);
+  stage.classList.toggle('timing', mode === 'timing');
+  $('cue').hidden = true;
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
   world.hashi.visible = world.danger.visible = false;
@@ -52,13 +55,14 @@ function toTitle() {
   phase = 'title'; round = 1; A.bgm(false); newMatch(); show('title');
   const k = S.KINDS[S.ORDER[pick]];
   $('name').textContent = k.name;
-  $('skill').innerHTML = `必殺「${k.special}」<br>${k.desc}`;
+  $('skill').innerHTML = `必殺「${k.special}」<br>${mode === 'timing' ? S.TIMING_SPECIAL[S.ORDER[pick]] : k.desc}`;
+  for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === mode);
   $('best').textContent = store.get() ? `最高 ${store.get()}連勝` : '最後の一つになれば勝ち';
 }
 function toAim() {
-  phase = 'ready'; newMatch(); show('hud'); tally = { hits: 0, big: 0 };
+  phase = 'ready'; newMatch(); show('hud'); tally = { hits: 0, big: 0, just: 0 };
   $('pad').hidden = false;
-  $('hint').innerHTML = '画面を連打して加速';
+  $('hint').innerHTML = mode === 'timing' ? '輪が重なる瞬間に、一回だけタップ<br><small>早くても遅くても自分が飛ぶ。三回見送ると箸が来る</small>' : '画面を連打して加速';
   $('hint').hidden = false;
   countdown = 2.4; said = 4;
   updateCount();
@@ -67,12 +71,23 @@ function toAim() {
 function accel() {
   if (phase !== 'fight') return;
   const f = match.fighters[0];
+  if (mode === 'timing') { S.justTap(match); return; }
   S.tap(match, f);
   A.tick(f.boost);
   world.burst(f.x, 0.3, f.z, 6, 1.6, '#ffd166');
 }
 function special() {
   if (phase === 'fight') S.useSpecial(match, match.fighters[0]);
+}
+function flash() { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+function drawCue() {
+  const c = phase === 'fight' ? match.cue : null, el = $('cue');
+  el.hidden = !c;
+  if (!c) return;
+  const at = world.project(c.x, 0.5, c.z);
+  el.style.left = at.x + 'px'; el.style.top = at.y + 'px';
+  // the gold ring shrinks at a steady rate and meets the dashed one on the beat
+  el.lastElementChild.style.transform = `scale(${1 + (1 - c.progress) * 2.4})`;
 }
 function updateCount() {
   $('count').innerHTML = `<small>残り</small>${match.fighters.filter(f => f.alive && !f.clone).length}`;
@@ -81,7 +96,20 @@ function updateCount() {
 
 const falling = [];
 function handle(e) {
-  if (e.type === 'land') {
+  if (e.type === 'cue') {
+    A.taiko(0.35);
+  } else if (e.type === 'just') {
+    tally.just++; tally.big++;
+    A.taiko(1); A.clash(10); world.shake(1); excited = 1.6; freeze = 0.28; flash();
+    pop('ぴったり！'); world.burst(e.x, 0.6, e.z, 160, 9, '#fff2b0');
+  } else if (e.type === 'tooSoon') {
+    A.tick(0); pop('早い…');
+  } else if (e.type === 'early' || e.type === 'late') {
+    A.clash(10); world.shake(0.8); freeze = 0.2;
+    pop(e.type === 'early' ? '早すぎた' : '遅すぎた'); world.burst(e.x, 0.6, e.z, 80, 7, '#ff4a2a');
+  } else if (e.type === 'saved') {
+    pop('身代わり'); A.special();
+  } else if (e.type === 'land') {
     world.burst(e.x, 0.1, e.z, 8, 2, '#ffb060'); A.taiko(0.25);
   } else if (e.type === 'hit') {
     const big = e.power > 6.5;
@@ -133,13 +161,14 @@ function showResult() {
     A.lose();
     $('verdict').textContent = '敗';
     const f = match.fighters[0];
-    $('story').textContent = f.lost === 'grab' ? `${me}は、おじさんの口へ。\nよく噛まれた。`
-      : f.lost === 'ringout' ? `${me}、畳に落ちる。\n三秒ルールは、適用されなかった。`
+    $('story').textContent = f.lost === 'grab' && match.mode === 'timing' ? `${me}、三度ためらった。\n箸は、迷わなかった。`
+      : f.lost === 'grab' ? `${me}は、おじさんの口へ。\nよく噛まれた。`
+      : ['ringout', 'early', 'late'].includes(f.lost) ? (f.lost && match.mode === 'timing' ? `${me}、畳に落ちる。\n一瞬の迷いが、命取り。` : `${me}、畳に落ちる。\n三秒ルールは、適用されなかった。`)
       : `${me}、敗れる。\nそして誰も、箸をつけなかった。`;
     $('again').textContent = 'もう一番';
   }
-  $('stats').textContent = `激突 ${tally.hits}回　大激突 ${tally.big}回　最高 ${store.get()}連勝`;
-  resultText = `お重の乱：${me}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。大激突${tally.big}回。`;
+  $('stats').textContent = `${mode === 'timing' ? `ぴったり ${tally.just}回` : `激突 ${tally.hits}回　大激突 ${tally.big}回`}　最高 ${store.get()}連勝`;
+  resultText = `お重の乱：${me}で${won ? `${round}連勝中` : `${round - 1}連勝で散った`}。${mode === 'timing' ? `ぴったり${tally.just}回。` : `大激突${tally.big}回。`}`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #お重の乱');
   $('copy').textContent = '結果をコピー';
   match.won = won;
@@ -161,6 +190,7 @@ $('next').onclick = () => turn(1);
 $('start').onclick = () => { A.unlock(); A.taiko(); round = 1; toAim(); };
 $('again').onclick = () => { A.unlock(); round = match.won ? round + 1 : 1; toAim(); };
 $('back').onclick = toTitle;
+for (const b of $('modes').children) b.onclick = () => { A.unlock(); mode = b.dataset.mode; A.taiko(0.4); toTitle(); };
 $('copy').onclick = () => {
   const done = ok => { $('copy').textContent = ok ? 'コピーした' : resultText; };
   try { navigator.clipboard.writeText(resultText).then(() => done(true), () => done(false)); } catch { done(false); }
@@ -244,6 +274,8 @@ function tick(dt, draw = true) {
   }
   if (phase === 'fight') {
     if (match.time > 5) $('hint').hidden = true;
+    if (freeze <= 0) S.stepCue(match, dt);
+    if (match.cue) { g *= 0.3; focus = null; }
     if (g) S.step(match, g);
     syncMeshes();
     for (const e of match.events.splice(0)) {
@@ -256,10 +288,11 @@ function tick(dt, draw = true) {
     btn.querySelector('i').style.width = p.gauge + '%';
     btn.querySelector('span').textContent = p.gauge >= 100 ? `押せ！ ${S.KINDS[p.kind].special}` : S.KINDS[p.kind].special;
     btn.classList.toggle('ready', p.gauge >= 100);
-    if (match.time > S.SUDDEN_DEATH && !match.sudden) { match.sudden = true; caption('<b>延長戦</b>お重が、傾きはじめた。'); A.taiko(); }
+    if (mode === 'mash' && match.time > S.SUDDEN_DEATH && !match.sudden) { match.sudden = true; caption('<b>延長戦</b>お重が、傾きはじめた。'); A.taiko(); }
     if (match.over && time > overAt) showResult();
   }
   pose(g);
+  drawCue();
   if (draw) {
     const p = match.fighters[0];
     world.update(dt, time, {

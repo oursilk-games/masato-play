@@ -12,7 +12,12 @@ export const KINDS = {
 };
 export const ORDER = ['ebi', 'kuromame', 'kamaboko', 'datemaki'];
 
-export function createMatch(playerKind, round = 1, rand = Math.random) {
+export const TIMING_SPECIAL = {
+  ebi: 'すぐに勝負の輪を出す', kuromame: '一度だけ失敗を身代わりする',
+  kamaboko: '次の「ぴったり」が広くなる', datemaki: '次の輪がゆっくりになる',
+};
+
+export function createMatch(playerKind, round = 1, rand = Math.random, mode = 'mash') {
   const others = ORDER.filter(k => k !== playerKind);
   const spots = [[0, 2.9], [-2.9, 0], [0, -2.9], [2.9, 0]];
   const fighters = [playerKind, ...others].map((kind, i) => {
@@ -29,7 +34,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random) {
   return {
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: { state: 'idle', t: 9 + rand() * 4, x: 0, z: 0 },
-    steer: null,
+    steer: null, mode, cue: null, cueWait: 1, shield: false, wide: false, lazy: false, skips: 0,
   };
 }
 
@@ -69,7 +74,138 @@ export function tap(m, f) {
   }
 }
 
+// ---- "just tap" mode: a ring closes on a clash, and one tap decides it ----
+
+function startCue(m, foe) {
+  const p = m.fighters[0];
+  let dur = Math.max(0.65, 1.15 - 0.08 * (m.round - 1)) + (m.rand() - 0.5) * 0.3;
+  let window = Math.max(0.07, 0.12 - 0.008 * (m.round - 1));
+  if (m.lazy) { dur *= 1.6; m.lazy = false; }
+  if (m.wide) { window *= 2; m.wide = false; }
+  const dx = foe.x - p.x, dz = foe.z - p.z, d = len(dx, dz) || 1, nx = dx / d, nz = dz / d;
+  const lim = HALF - 1.6, mx = Math.max(-lim, Math.min(lim, (p.x + foe.x) / 2)), mz = Math.max(-lim, Math.min(lim, (p.z + foe.z) / 2));
+  p.locked = foe.locked = true;
+  p.y = p.vy = foe.y = foe.vy = 0;
+  m.cue = {
+    foe, t: 0, dur, window, tapped: null, done: false, nx, nz,
+    // from round 2 the ring sometimes hesitates
+    feint: m.round > 1 && m.rand() < 0.5 ? 0.3 + m.rand() * 0.2 : 0,
+    from: [[p.x, p.z], [foe.x, foe.z]],
+    to: [[mx - nx * radius(p), mz - nz * radius(p)], [mx + nx * radius(foe), mz + nz * radius(foe)]],
+    x: mx, z: mz, progress: 0,
+  };
+  m.events.push({ type: 'cue' });
+}
+
+function endCue(m) {
+  const c = m.cue;
+  m.fighters[0].locked = c.foe.locked = false;
+  m.cue = null; m.cueWait = 0.9 + m.rand() * 1.2;
+}
+
+function fling(m, f, nx, nz, speed, how) {
+  f.vx = nx * speed; f.vz = nz * speed;
+  eliminate(m, f, how);
+}
+
+function fail(m, why) {
+  const c = m.cue, p = m.fighters[0];
+  if (m.shield) {
+    m.shield = false;
+    m.events.push({ type: 'saved', f: p });
+    bounce(m);
+    return;
+  }
+  p.lost = why;
+  m.events.push({ type: why, x: c.x, z: c.z });
+  endCue(m);
+  fling(m, p, -c.nx, -c.nz, 18, 'ringout');
+}
+
+function bounce(m) {
+  const c = m.cue, p = m.fighters[0];
+  p.vx = -c.nx * 6; p.vz = -c.nz * 6; c.foe.vx = c.nx * 6; c.foe.vz = c.nz * 6;
+  p.vy = c.foe.vy = 4;
+  m.events.push({ type: 'hit', x: c.x, z: c.z, power: 4, a: p, b: c.foe });
+  endCue(m);
+}
+
+// Runs on real time, so the slow motion around it never changes the rhythm.
+export function stepCue(m, dt) {
+  if (m.mode !== 'timing' || m.over) return;
+  const c = m.cue, p = m.fighters[0];
+  if (!c) {
+    m.cueWait -= dt;
+    if (m.cueWait > 0 || !p.alive || p.y > 0.3) return;
+    const foes = real(m).filter(f => f !== p && f.y < 0.3);
+    if (!foes.length) return;
+    foes.sort((a, b) => len(a.x - p.x, a.z - p.z) - len(b.x - p.x, b.z - p.z));
+    startCue(m, foes[0]);
+    return;
+  }
+  if (!c.foe.alive) { endCue(m); return; }
+  const stall = c.feint;
+  c.t += dt;
+  // time with the hesitation taken out
+  const hold = c.dur * 0.55;
+  const run = c.t < hold ? c.t : Math.max(hold, c.t - stall);
+  c.progress = Math.min(1, run / c.dur);
+  const k = c.progress * c.progress;
+  [p, c.foe].forEach((f, i) => {
+    f.x = c.from[i][0] + (c.to[i][0] - c.from[i][0]) * k;
+    f.z = c.from[i][1] + (c.to[i][1] - c.from[i][1]) * k;
+  });
+  c.error = c.t - (c.dur + stall);
+  if (c.error > c.window) {
+    if (c.tapped !== null) fail(m, 'early');
+    else {
+      bounce(m); m.late = 0.25;
+      if (++m.skips >= 3) {   // no nerve, no New Year: the chopsticks take you
+        m.hashi = { state: 'leave', t: 1, x: p.x, z: p.z, caught: p };
+        eliminate(m, p, 'grab');
+      }
+    }
+  }
+}
+
+// One tap per ring: on the beat the rival flies, otherwise you do.
+export function justTap(m) {
+  if (m.over || !m.fighters[0].alive) return;
+  const c = m.cue;
+  if (!c) {
+    if (m.late > 0) {
+      m.late = 0;
+      const p = m.fighters[0];
+      p.lost = 'late';
+      m.events.push({ type: 'late', x: p.x, z: p.z });
+      if (m.shield) { m.shield = false; m.events.push({ type: 'saved', f: p }); }
+      else fling(m, p, Math.sign(p.vx) || 1, Math.sign(p.vz) || 1, 13, 'ringout');
+    }
+    return;
+  }
+  if (c.tapped !== null) return;
+  const error = c.t - (c.dur + c.feint);
+  c.tapped = error;
+  m.skips = 0;
+  if (error < -c.window) { m.events.push({ type: 'tooSoon' }); return; }  // settled on impact
+  const foe = c.foe, p = m.fighters[0];
+  m.events.push({ type: 'just', x: c.x, z: c.z });
+  p.vx = -c.nx * 3; p.vz = -c.nz * 3; p.gauge = Math.min(100, p.gauge + 40);
+  endCue(m);
+  fling(m, foe, c.nx, c.nz, 20, 'ringout');
+}
+
 export function useSpecial(m, f) {
+  if (m.mode === 'timing' && f.isPlayer) {
+    if (f.gauge < 100 || m.over || !f.alive || m.cue) return false;
+    f.gauge = 0;
+    if (f.kind === 'ebi') m.cueWait = 0;
+    else if (f.kind === 'kuromame') m.shield = true;
+    else if (f.kind === 'kamaboko') m.wide = true;
+    else m.lazy = true;
+    m.events.push({ type: 'special', f });
+    return true;
+  }
   if (!f.alive || f.clone || f.gauge < 100 || m.over) return false;
   f.gauge = 0;
   const foe = nearestEnemy(m, f);
@@ -100,7 +236,7 @@ function eliminate(m, f, how) {
 }
 
 function collide(m, a, b) {
-  if (a.owner === b.owner) return;
+  if (a.owner === b.owner || a.locked || b.locked) return;
   const dx = b.x - a.x, dz = b.z - a.z, d = len(dx, dz), min = radius(a) + radius(b);
   if (d >= min || d === 0) return;
   const nx = dx / d, nz = dz / d, overlap = min - d;
@@ -134,7 +270,8 @@ function stepHashi(m, dt) {
   if (h.state === 'idle') {
     if (h.t > 0) return;
     const alive = real(m);
-    const target = alive[Math.floor(m.rand() * alive.length)];
+    const prey = m.mode === 'timing' ? alive.filter(f => !f.isPlayer && !f.locked) : alive;
+    const target = prey[Math.floor(m.rand() * prey.length)];
     if (!target) return;
     h.state = 'warn'; h.t = 1.7; h.target = target; h.x = target.x; h.z = target.z;
     m.events.push({ type: 'warn' });
@@ -147,7 +284,7 @@ function stepHashi(m, dt) {
     if (h.t > 0) return;
     let caught = null, bd = 1.0;
     for (const f of m.fighters) {
-      if (!f.alive) continue;
+      if (!f.alive || f.locked || (m.mode === 'timing' && f.isPlayer)) continue;
       const d = len(f.x - h.x, f.z - h.z);
       if (d < bd) { bd = d; caught = f; }
     }
@@ -162,9 +299,10 @@ function stepHashi(m, dt) {
 export function step(m, dt) {
   if (m.over) return;
   m.time += dt;
+  m.late -= dt;
   const sudden = m.time > SUDDEN_DEATH;
   for (const f of m.fighters) {
-    if (!f.alive) continue;
+    if (!f.alive || f.locked) continue;
     f.dash -= dt; f.guard -= dt; f.big -= dt;
     if (f.clone) {
       f.life -= dt;
@@ -201,7 +339,7 @@ export function step(m, dt) {
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) {
       if (Math.abs(f[p]) <= lim || f[p] * f[v] <= 0) continue;
       const limit = (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (m.time - SUDDEN_DEATH) * 0.025) : 1);
-      if (Math.abs(f[v]) > limit) { eliminate(m, f, 'ringout'); break; }
+      if (m.mode !== 'timing' && Math.abs(f[v]) > limit) { eliminate(m, f, 'ringout'); break; }
       f[p] = Math.sign(f[p]) * lim; f[v] *= -0.92;
     }
   }
@@ -217,7 +355,8 @@ export function step(m, dt) {
       if (f.think <= 0) { useSpecial(m, f); f.think = 0.4 + m.rand() * 1.8; }
     }
   }
-  stepHashi(m, dt);
+  if (m.mode !== 'timing') stepHashi(m, dt);
+  else if (m.hashi.state === 'leave') m.hashi.t -= dt;
 
   const left = real(m);
   if (!m.fighters[0].alive) finish(m, null);

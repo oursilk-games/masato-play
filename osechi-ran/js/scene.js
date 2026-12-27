@@ -428,5 +428,11 @@ export function createScene(canvas) {
     return ray.ray.intersectPlane(ground, V());
   };
 
-  return { scene, resize, update, burst, pick, hashi, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
+  // where a point of the box lands on screen, in CSS pixels
+  const project = (x, y, z) => {
+    const v = V(x, y, z).project(camera);
+    return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight };
+  };
+
+  return { project, scene, resize, update, burst, pick, hashi, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
 }
