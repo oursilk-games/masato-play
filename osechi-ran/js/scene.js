@@ -332,8 +332,8 @@ function makeHashi() {
 }
 
 export function createScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#120805');
@@ -342,7 +342,7 @@ export function createScene(canvas) {
 
   scene.add(new THREE.HemisphereLight('#ffd9ae', '#241008', 0.55));
   const key = new THREE.SpotLight('#ffc784', 420, 40, 0.55, 0.7, 1.7);
-  key.position.set(-3, 13, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004;
+  key.position.set(-3, 13, 3); key.castShadow = true; key.shadow.mapSize.set(512, 512); key.shadow.bias = -0.0004;
   scene.add(key);
   const rim = new THREE.DirectionalLight('#6b83d8', 0.9); rim.position.set(4, 5, -12); scene.add(rim);
 
@@ -375,7 +375,10 @@ export function createScene(canvas) {
   const lanterns = [];
   for (const [x, y, z, t] of [[-6.3, 5.2, -9, '重'], [6.3, 5.2, -9, '乱'], [-2.6, 7, -13, '福'], [2.6, 7, -13, '春']]) {
     const l = lantern(t); l.position.set(x, y, z); scene.add(l); lanterns.push(l);
-    const glow = new THREE.PointLight('#ff6a2a', 34, 14, 1.8); glow.position.set(x, y - 0.5, z + 1.4); scene.add(glow);
+  }
+
+  for (const x of [-4.5, 4.5]) {
+    const glow = new THREE.PointLight('#ff6a2a', 55, 16, 1.8); glow.position.set(x, 5, -8); scene.add(glow);
   }
 
   const people = [
@@ -407,7 +410,7 @@ export function createScene(canvas) {
   arrow.visible = false; scene.add(arrow);
 
   // sparks
-  const N = 500, spos = new Float32Array(N * 3).fill(-99), scol = new Float32Array(N * 3), sv = [];
+  const N = 300, spos = new Float32Array(N * 3).fill(-99), scol = new Float32Array(N * 3), sv = [];
   for (let i = 0; i < N; i++) sv.push({ v: V(), life: 0, c: new THREE.Color() });
   const sgeo = new THREE.BufferGeometry();
   sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
@@ -432,10 +435,12 @@ export function createScene(canvas) {
   const effects = [];
   const glowMat = (color, extra) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, ...extra });
   const ringGeo = new THREE.RingGeometry(0.82, 1, 64), ballGeo = new THREE.SphereGeometry(1, 24, 16), pillarGeo = new THREE.CylinderGeometry(1, 1.4, 1, 32, 1, true);
+  const spare = [];
   const addFx = (geo, color, x, y, z, life, grow, flat) => {
-    const o = new THREE.Mesh(geo, glowMat(color));
+    const o = spare.pop() || new THREE.Mesh(geo, glowMat(color));
+    o.geometry = geo; o.material.color.set(color); o.scale.set(0.01, 0.01, 0.01);
     o.position.set(x, y, z);
-    if (flat) o.rotation.x = -Math.PI / 2;
+    o.rotation.x = flat ? -Math.PI / 2 : 0;
     scene.add(o); effects.push({ o, t: 0, life, grow, peak: geo === pillarGeo ? 0.22 : geo === ballGeo ? 0.6 : 0.55 });
   };
   const fx = (kind, x, z, color, size = 1) => {
@@ -457,8 +462,18 @@ export function createScene(canvas) {
   composer.addPass(bloom); composer.addPass(new OutputPass());
 
   let dist = 28;
+  let level = 0, slowFrames = 0, frames = 0, last = 0;
+  // every two seconds, drop quality if most frames came in late
+  function watchSpeed() {
+    const now = performance.now(), gap = now - last; last = now;
+    if (gap > 250 || level >= 2) return;
+    frames++; if (gap > 22) slowFrames++;
+    if (frames < 120) return;
+    if (slowFrames > 50) { level++; bloom.enabled = level < 2; renderer.shadowMap.enabled = key.castShadow = level < 2; resize(); }
+    frames = slowFrames = 0;
+  }
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, 1.75);
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, [1.35, 1, 0.85][level]);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     composer.setPixelRatio(dpr); composer.setSize(w, h);
     camera.aspect = w / h; camera.fov = 45; camera.updateProjectionMatrix();
@@ -495,7 +510,7 @@ export function createScene(canvas) {
       const e = effects[i];
       e.t += dt;
       const t = e.t / e.life;
-      if (t >= 1) { scene.remove(e.o); e.o.material.dispose(); effects.splice(i, 1); continue; }
+      if (t >= 1) { scene.remove(e.o); spare.push(e.o); effects.splice(i, 1); continue; }
       e.o.scale.set(...e.grow(t));
       e.o.material.opacity = (1 - t) * e.peak;
     }
@@ -508,6 +523,7 @@ export function createScene(canvas) {
       scol.set([s.c.r * k, s.c.g * k, s.c.b * k], i * 3);
     }
     sgeo.attributes.position.needsUpdate = sgeo.attributes.color.needsUpdate = true;
+    watchSpeed();
     composer.render();
   }
 

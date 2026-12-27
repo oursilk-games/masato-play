@@ -7,12 +7,12 @@ export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
   ebi:       { name: '海老',     special: '腰曲がり大突進', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.35, seek: 3.2 },
-  kuromame:  { name: '黒豆',     special: 'まめ爆弾',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 1.94, seek: 2.6 },
-  kamaboko:  { name: '蒲鉾',     special: 'ぷるん大波',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.32, seek: 2.4 },
-  datemaki:  { name: '伊達巻',   special: '大回転旋風',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.83, seek: 2.3 },
-  gomame:    { name: 'ごまめ',   special: '田作り三連撃',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.07, seek: 3.0 },
-  kinton:    { name: '栗きんとん', special: '黄金ねばり',   color: '#ffe45c', desc: '全員の足を、黄金で固める',           r: 0.72, mass: 1.39, seek: 2.4 },
-  kazunoko:  { name: '数の子',   special: '子だくさん花火', color: '#fff27a', desc: '粒を全方位にまき散らす',             r: 0.68, mass: 1.92, seek: 2.7 },
+  kuromame:  { name: '黒豆',     special: 'まめ爆弾',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 1.93, seek: 2.6 },
+  kamaboko:  { name: '蒲鉾',     special: 'ぷるん大波',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.35, seek: 2.4 },
+  datemaki:  { name: '伊達巻',   special: '大回転旋風',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.87, seek: 2.3 },
+  gomame:    { name: 'ごまめ',   special: '田作り三連撃',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.05, seek: 3.0 },
+  kinton:    { name: '栗きんとん', special: '黄金の栗落とし', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.33, seek: 2.4 },
+  kazunoko:  { name: '数の子',   special: '子だくさん花火', color: '#fff27a', desc: '粒を全方位にまき散らす',             r: 0.68, mass: 1.96, seek: 2.7 },
   konbu:     { name: '昆布巻き', special: 'よろこぶ大渦',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.18, seek: 2.6 },
 };
 export const ORDER = Object.keys(KINDS);
@@ -27,7 +27,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random) {
     return {
       id: i, kind, isPlayer: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
-      r: k.r, mass: k.mass * boost, seek: k.seek * boost, frozen: 0, combo: 0, comboWait: 0, vortex: 0,
+      r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, vortex: 0,
       spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
       dash: 0, guard: 0, big: 0, life: 0, think: rand() * 1.5,
     };
@@ -84,7 +84,7 @@ function blast(m, x, z, owner, radiusOf, speed) {
     if (d > radiusOf + radius(f)) continue;
     const k = speed / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
     f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
-    f.frozen = 0; f.dash = 0; f.combo = 0;
+    f.dash = 0; f.combo = 0; f.slam = false;
   }
 }
 
@@ -96,7 +96,7 @@ function lunge(m, f, speed, time) {
 }
 
 export function useSpecial(m, f) {
-  if (!f.alive || f.clone || f.gauge < 100 || f.frozen > 0 || m.over) return false;
+  if (!f.alive || f.clone || f.gauge < 100 || f.y > 0.05 || m.over) return false;
   f.gauge = 0;
   if (f.kind === 'ebi') {
     lunge(m, f, 16, 0.7);
@@ -106,7 +106,7 @@ export function useSpecial(m, f) {
       m.fighters.push({
         ...f, id: m.fighters.length, clone: true, isPlayer: false,
         r: 0.42, mass: 0.7, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0,
-        seek: 7, life: 8, dash: 0, guard: 0, big: 0, frozen: 0,
+        seek: 7, life: 8, dash: 0, guard: 0, big: 0, slam: false,
       });
     }
   } else if (f.kind === 'kamaboko') {
@@ -116,8 +116,10 @@ export function useSpecial(m, f) {
   } else if (f.kind === 'gomame') {
     f.combo = 3; f.comboWait = 0;
   } else if (f.kind === 'kinton') {
-    for (const o of m.fighters) if (o.alive && o.owner !== f.owner) { o.frozen = 2.2; o.vx = o.vz = 0; o.dash = 0; }
-    lunge(m, f, 12, 0.5);
+    // leap over the box and come down on the nearest rival
+    const foe = nearestEnemy(m, f), air = 0.95;
+    f.slam = true; f.guard = 1.6; f.y = 0.06; f.vy = 11.4;
+    if (foe) { f.vx = (foe.x - f.x) / air * 1.1; f.vz = (foe.z - f.z) / air * 1.1; }
   } else if (f.kind === 'kazunoko') {
     for (let i = 0; i < 20; i++) {
       const a = i / 20 * Math.PI * 2;
@@ -182,7 +184,7 @@ function explode(m, bean, target) {
 }
 
 function collide(m, a, b) {
-  if (!a.alive || !b.alive || a.owner === b.owner) return;
+  if (!a.alive || !b.alive || a.owner === b.owner || a.slam || b.slam) return;
   const dx = b.x - a.x, dz = b.z - a.z, d = len(dx, dz), min = radius(a) + radius(b);
   if (d >= min || d === 0) return;
   if (a.clone) return explode(m, a, b);
@@ -248,7 +250,7 @@ export function step(m, dt) {
   const sudden = m.time > SUDDEN_DEATH;
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    f.dash -= dt; f.guard -= dt; f.big -= dt; f.frozen -= dt;
+    f.dash -= dt; f.guard -= dt; f.big -= dt;
     if (f.clone) {
       f.life -= dt;
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
@@ -266,7 +268,6 @@ export function step(m, dt) {
     }
     const air = f.y > 0.05 || f.vy > 0;
     if (air) { ax = 0; az = 0; }
-    if (f.frozen > 0 && !air) { ax = az = 0; f.vx *= 0.8; f.vz *= 0.8; }
     const damp = Math.exp(-(air || f.dash > 0 ? 0.25 : 1.1) * dt);
     f.vx = (f.vx + ax * dt) * damp; f.vz = (f.vz + az * dt) * damp;
     const sp = len(f.vx, f.vz);
@@ -275,7 +276,11 @@ export function step(m, dt) {
       f.vy -= 24 * dt; f.y += f.vy * dt;
       if (f.y <= 0) {
         f.y = 0; f.vy = f.vy < -5 ? -f.vy * 0.4 : 0;  // bounce once or twice
-        m.events.push({ type: 'land', x: f.x, z: f.z });
+        if (f.slam) {
+          f.slam = false; f.vy = 0; f.vx *= 0.2; f.vz *= 0.2;
+          blast(m, f.x, f.z, f.owner, 3.4, 31);
+          m.events.push({ type: 'slam', f, x: f.x, z: f.z });
+        } else m.events.push({ type: 'land', x: f.x, z: f.z });
       }
     }
     for (f.idle += dt; f.idle >= FADE_EVERY; f.idle -= FADE_EVERY) f.boost = Math.max(0, f.boost - 1);

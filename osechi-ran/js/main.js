@@ -32,16 +32,20 @@ function pop(text) {
   const p = $('pop'); p.textContent = text; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); popT = 0.9;
 }
 
+const spare = {};
 function syncMeshes() {
   while (meshes.length < match.fighters.length) {
     const f = match.fighters[meshes.length];
-    const m = makeFighter(f.kind, f.isPlayer);
+    const key = f.kind + (f.isPlayer ? '*' : '');
+    const m = spare[key]?.pop() || makeFighter(f.kind, f.isPlayer);
+    m.userData.key = key; m.visible = true; m.scale.setScalar(1); m.position.set(f.x, 0, f.z); m.rotation.set(0, 0, 0);
     if (f.clone) m.scale.setScalar(0.68);
     world.scene.add(m); meshes.push(m);
   }
 }
 function newMatch() {
-  meshes.forEach(m => world.scene.remove(m)); meshes = [];
+  falling.length = 0;
+  meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
   match = S.createMatch(S.ORDER[pick], round);
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
@@ -110,6 +114,11 @@ function handle(e) {
     world.fx('ring', e.x, e.z, '#ffffff', mine ? 1.1 : 0.7);
     world.shake(mine ? 0.9 : 0.4); excited = 1.5;
     if (mine) { freeze = 0.3; slow = 0.55; focus = { x: e.x, z: e.z }; flash(); A.taiko(1); }
+  } else if (e.type === 'slam') {
+    A.boom(); A.taiko(1); freeze = 0.16; world.shake(1.4); excited = 1.4; pop('ドーン！');
+    world.burst(e.x, 0.2, e.z, 110, 12, '#ffd21f');
+    world.fx('ball', e.x, e.z, '#ffc400', 1.8);
+    world.fx('ring', e.x, e.z, '#ffe45c', 2.4); world.fx('ring', e.x, e.z, '#ffffff', 1.4);
   } else if (e.type === 'boom') {
     world.burst(e.x, 0.5, e.z, 140, 10, '#ff8a2a');
     world.fx('ball', e.x, e.z, '#ff7a1c', 1.3);
@@ -219,8 +228,8 @@ function pose(dt) {
       u.ring.material.opacity = phase === 'fight' ? Math.min(1, 0.7 + f.boost / 80) : 0.15;
       u.ring.rotation.z -= rate * dt * 0.8;
       u.ring.scale.setScalar(S.KINDS[f.kind].r / 0.66);
-      u.shield.visible = f.guard > 0 || f.frozen > 0 || f.vortex > 0;
-      if (u.shield.visible) u.shield.material.color.set(f.frozen > 0 ? '#ffd21f' : f.vortex > 0 ? '#2fe39a' : '#ff6f9a');
+      u.shield.visible = f.guard > 0 || f.vortex > 0;
+      if (u.shield.visible) u.shield.material.color.set(f.vortex > 0 ? '#2fe39a' : '#ff6f9a');
       if (phase === 'fight' && f.combo > 0) world.burst(f.x, 0.4, f.z, 3, 2, '#ff3b2f');
       if (phase === 'fight' && f.vortex > 0) {
         const a = time * 16;
