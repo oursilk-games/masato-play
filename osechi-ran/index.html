@@ -88,6 +88,10 @@
   #rank { font-size: 14px; text-align: center; margin: 6px 0; }
   #rank b { display: block; font-size: 30px; letter-spacing: .2em; color: #ffd166; }
   #rank em { display: block; font-style: normal; font-weight: 800; color: #ff6a3a; font-size: 20px; } #rank em.down { color: #9fb4e0; }
+  /* first the title alone, then the dish picker alone */
+  #begin { position: absolute; left: 50%; bottom: 10%; transform: translateX(-50%); white-space: nowrap; }
+  #title.choosing h1, #title.choosing p.tag, #title.choosing #begin, #title:not(.choosing) #choose { display: none; }
+  #to-top { display: block; margin: 8px auto 0; font-size: 13px; opacity: .7; text-decoration: underline; }
   #error { padding: 40px 24px; line-height: 2; }
   #keys { position: fixed; z-index: 2; left: 8px; bottom: 76px; padding: 10px 12px; font-size: 13px; line-height: 2; background: rgba(12,5,2,.82); border: 1px solid rgba(226,184,102,.6); pointer-events: none; }
   #keys b { display: block; color: #e2b866; letter-spacing: .2em; text-align: center; }
@@ -116,12 +120,14 @@
   <div id="title" class="layer" hidden>
     <h1>おせち<br>バトルロワイヤル</h1>
     <p class="tag">正月早々、だれも譲らない</p>
+    <button class="red" id="begin">はじめる</button>
     <div id="choose">
       <div class="best" id="best"></div>
       <div id="picker"><button id="prev" aria-label="前の具">〈</button><div id="name"></div><button id="next" aria-label="次の具">〉</button></div>
       <div id="skill"></div>
       <button class="red" id="start">いざ勝負</button>
       <button class="plain" id="online-open">ネット対戦</button>
+      <button id="to-top">タイトルにもどる</button>
     </div>
   </div>
 
