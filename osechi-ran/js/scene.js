@@ -181,20 +181,22 @@ function onlooker({ kimono, obi, hair, x, z, size, man, bun, tails, balding }) {
   // arms reach forward and rest their hands on the table edge
   const past = Math.max((Math.abs(x) - 7.25) * Math.hypot(x, z) / (Math.abs(x) || 1), (Math.abs(z) - 7.25) * Math.hypot(x, z) / (Math.abs(z) || 1));
   const reach = Math.min(1.7, Math.max(0.95, past / size + 0.35)), top = 1.05 / size + 0.16;  // table top is at -0.7
+  const right = new THREE.Group(); g.add(right);
   for (const s of [-1, 1]) {
+    const part = s < 0 ? right : torso;
     const shoulder = V(s * 0.78 * wide, 3.08, 0), elbow = V(s * 1.12 * wide, 2.0, 0.3), cuff = V(s * 0.72, top + 0.14, reach * 0.66), wrist = V(s * 0.48, top + 0.04, reach - 0.2);
-    limb(torso, cloth, shoulder, elbow, 0.27, 0.25);
-    limb(torso, cloth, elbow, cuff, 0.25, 0.22);
-    limb(torso, skin, cuff, wrist, 0.13, 0.1);
-    ball(torso, skin, 0.15, s * 0.46, top, reach - 0.06, 1, 0.5, 1.15);
+    limb(part, cloth, shoulder, elbow, 0.27, 0.25);
+    limb(part, cloth, elbow, cuff, 0.25, 0.22);
+    limb(part, skin, cuff, wrist, 0.13, 0.1);
+    ball(part, skin, 0.15, s * 0.46, top, reach - 0.06, 1, 0.5, 1.15);
     for (let i = 0; i < 4; i++) {
       const fx = s * (0.36 + i * 0.07);
-      limb(torso, skin, V(fx, top, reach), V(fx - s * 0.03, top - 0.03, reach + 0.21 - Math.abs(i - 1.5) * 0.03), 0.038, 0.031);
+      limb(part, skin, V(fx, top, reach), V(fx - s * 0.03, top - 0.03, reach + 0.21 - Math.abs(i - 1.5) * 0.03), 0.038, 0.031);
     }
-    limb(torso, skin, V(s * 0.36, top, reach - 0.1), V(s * 0.24, top - 0.03, reach + 0.04), 0.045, 0.035);
+    limb(part, skin, V(s * 0.36, top, reach - 0.1), V(s * 0.24, top - 0.03, reach + 0.04), 0.045, 0.035);
   }
   limb(torso, skin, V(0, 3.35, 0.02), V(0, 3.85, 0.08), 0.22, 0.2);
-  weld(torso);
+  weld(torso); weld(right);
 
   const head = new THREE.Group(); head.position.set(0, 4.22, 0.12); g.add(head);
   ball(head, skin, 0.6, 0, 0.04, 0, 0.91, 1.05, 0.95);
@@ -228,7 +230,7 @@ function onlooker({ kimono, obi, hair, x, z, size, man, bun, tails, balding }) {
     ball(head, locks, 0.23, s * 0.66, 0.12, -0.14, 0.9, 1.25, 0.9);
     ball(head, sash, 0.09, s * 0.57, 0.3, -0.08);
   }
-  g.userData = { head, pupils, mouth, phase: rnd() * 9 };
+  g.userData = { head, pupils, mouth, phase: rnd() * 9, right, cloth, skin, wide };
   return g;
 }
 
@@ -468,28 +470,69 @@ export function makeFighter(kind, isPlayer) {
   return root;
 }
 
-function makeHashi() {
-  const g = new THREE.Group();
-  const stick = lacquer('#8c150c'), skin = mat('#c48f68', { roughness: 0.55 });
-  for (const s of [-1, 1]) {
-    const c = mesh(new THREE.CylinderGeometry(0.15, 0.045, 7, 12), stick, s * 0.6, 3.5, 0, g);
-    c.rotation.z = -s * 0.1;
-    g.userData['s' + (s > 0 ? 1 : 0)] = c;
-  }
-  const limb = (a, b, r, m) => {
-    const d = b.clone().sub(a);
-    const c = mesh(new THREE.CapsuleGeometry(r, d.length(), 6, 12), m, 0, 0, 0, g);
-    c.position.copy(a).add(b).multiplyScalar(0.5);
-    c.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+// Long serving chopsticks and the arm of whoever at the table is nearest to the prey.
+function makeServer(people) {
+  const g = new THREE.Group(); g.visible = false;
+  const rod = (ra, rb, material) => mesh(new THREE.CylinderGeometry(rb, ra, 1, 14), material, 0, 0, 0, g, false);
+  const knob = (r, material) => mesh(new THREE.SphereGeometry(r, 16, 12), material, 0, 0, 0, g, false);
+  const lacquered = lacquer('#8c150c');
+  const sticks = [rod(0.1, 0.035, lacquered), rod(0.1, 0.035, lacquered)];
+  const upper = rod(0.3, 0.26, null), fore = rod(0.26, 0.2, null), wrist = rod(0.13, 0.11, null);
+  const shoulderBall = knob(0.3, null), elbowBall = knob(0.26, null), palm = knob(0.2, null);
+  const fingers = [rod(0.06, 0.045, null), rod(0.06, 0.045, null), rod(0.06, 0.045, null)];
+  const span = (m, a, b, thick = 1) => {
+    const d = V().subVectors(b, a), len = d.length() || 0.001;
+    m.position.addVectors(a, b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.divideScalar(len)); m.scale.set(thick, len, thick);
   };
-  limb(V(-0.9, 6.2, 0.2), V(0.5, 6.9, -0.4), 0.42, skin);      // palm
-  limb(V(-0.9, 6.2, 0.2), V(-0.75, 5.0, 0.35), 0.2, skin);     // fingers
-  limb(V(0.0, 6.5, 0.1), V(0.72, 5.3, 0.25), 0.19, skin);
-  limb(V(0.4, 6.6, -0.3), V(0.3, 5.4, -0.55), 0.18, skin);
-  limb(V(0.5, 7.0, -0.4), V(2.0, 9.5, -4.5), 0.55, skin);      // arm
-  limb(V(1.7, 9.0, -3.7), V(4.5, 12, -11), 1.1, mat('#1d1733'));  // sleeve
-  g.visible = false;
-  return g;
+  const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+  const tip = V(), grabbedAt = V();
+  let who = null, away = 0;
+
+  // h is the match's chopstick state; returns where the tips are, or null when nobody is reaching
+  function serve(h, dt) {
+    if (!h || h.state === 'idle' || away > 1.6) {
+      if (who) who.userData.right.visible = true;
+      g.visible = false;
+      if (!h || h.state === 'idle') { who = null; away = 0; }
+      return null;
+    }
+    if (!who) {
+      const near = p => Math.hypot(p.position.x - h.x, p.position.z - h.z);
+      who = people.filter(p => p.position.z < -5).reduce((a, b) => (near(b) < near(a) ? b : a));
+      const { cloth, skin } = who.userData;
+      for (const m of [upper, fore, shoulderBall, elbowBall]) m.material = cloth;
+      for (const m of [wrist, palm, ...fingers]) m.material = skin;
+    }
+    const u = who.userData, k = who.scale.x;
+    u.right.visible = false; g.visible = true;
+    who.updateMatrixWorld();
+    const shoulder = who.localToWorld(V(-0.78 * u.wide, 3.08, 0));
+    const home = who.localToWorld(V(-0.7, 2.6, 2.0)), mouth = who.localToWorld(V(0, 3.85, 0.85));
+    if (h.state === 'warn') {
+      away = 0;
+      tip.set(h.x, 0.3 + Math.min(1, h.t / 0.45) * 2.6, h.z);
+      tip.lerpVectors(home, tip.clone(), ease((1.7 - h.t) / 0.7));
+      grabbedAt.copy(tip);
+    } else {
+      // its own clock, so the meal is finished even after the match has ended
+      away += dt;
+      const q = ease(away / 1.0);
+      tip.lerpVectors(grabbedAt, h.caught ? mouth : home, q);
+      tip.y += Math.sin(q * Math.PI) * 1.2;
+    }
+    const dir = V().subVectors(tip, shoulder), far = dir.length(); dir.divideScalar(far || 1);
+    const hand = shoulder.clone().addScaledVector(dir, Math.max(0.9, Math.min(4.6, far - 2.4)));
+    hand.y += 0.7;
+    const elbow = shoulder.clone().lerp(hand, 0.5); elbow.y -= 0.55;
+    const side = V().crossVectors(dir, UP).normalize(), open = h.state === 'warn' ? 0.55 : 0.12;
+    span(upper, shoulder, elbow, k); span(fore, elbow, hand.clone().lerp(elbow, 0.22), k); span(wrist, hand.clone().lerp(elbow, 0.22), hand, k);
+    shoulderBall.position.copy(shoulder); elbowBall.position.copy(elbow); palm.position.copy(hand);
+    for (const m of [shoulderBall, elbowBall, palm]) m.scale.setScalar(k);
+    sticks.forEach((m, i) => span(m, hand.clone().addScaledVector(side, i ? 0.12 : -0.12).addScaledVector(dir, -0.6), tip.clone().addScaledVector(side, i ? open : -open)));
+    fingers.forEach((m, i) => span(m, hand, hand.clone().addScaledVector(dir, 0.34).addScaledVector(side, (i - 1) * 0.16).add(V(0, -0.12, 0)), k));
+    return tip;
+  }
+  return { group: g, serve };
 }
 
 export function createScene(canvas) {
@@ -568,7 +611,7 @@ export function createScene(canvas) {
   const motes = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#ffb868', size: 0.06, transparent: true, opacity: 0.6 }));
   scene.add(motes);
 
-  const hashi = makeHashi(); scene.add(hashi);
+  const server = makeServer(people); scene.add(server.group);
   const danger = new THREE.Mesh(new THREE.RingGeometry(0.72, 1.0, 48),
     new THREE.MeshBasicMaterial({ color: '#ff2a12', transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   danger.rotation.x = -Math.PI / 2; danger.position.y = 0.05; danger.visible = false; scene.add(danger);
@@ -658,12 +701,12 @@ export function createScene(canvas) {
   let shake = 0;
   function update(dt, time, view) {
     // camera: slow orbit on the title; in a match it follows your dish from behind
-    const who = view.title ? null : view.watch;
+    const who = view.title || view.reach ? null : view.watch;  // while chopsticks are out, show who reaches
     const fov = who ? 56 : 45;
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
-    const elev = view.title ? 0.42 : who ? 0.5 : 0.68;
+    const elev = view.title ? 0.42 : view.reach ? 0.55 : who ? 0.5 : 0.68;
     const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : who ? (who.x / HALF) * 0.55 : 0;
-    const zoom = view.title ? 0.95 : view.focus ? 0.55 : who ? 0.7 : 1;
+    const zoom = view.title ? 0.95 : view.focus ? 0.55 : view.reach ? 1.12 : who ? 0.7 : 1;
     focus.set(0, 0.4, -1.2);
     if (who) focus.set(who.x * 0.6, 1.1, who.z * 0.45 - 1.6);
     if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
@@ -714,5 +757,5 @@ export function createScene(canvas) {
     return ray.ray.intersectPlane(ground, V());
   };
 
-  return { fx, setShots, scene, resize, update, burst, pick, hashi, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { fx, setShots, scene, resize, update, burst, pick, serve: server.serve, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

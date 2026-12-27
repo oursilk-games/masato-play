@@ -53,13 +53,13 @@ function syncMeshes() {
 }
 function newMatch(made) {
   falling.length = 0;
-  meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
+  meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; m.userData.grabbed = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
   match = made || S.createMatch(S.ORDER[pick], round);
   match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
   world.setShots([]); $('cutin').classList.remove('go');
-  world.hashi.visible = world.danger.visible = false;
+  world.serve(null); world.danger.visible = false;
 }
 
 function toTitle() {
@@ -512,20 +512,16 @@ function pose(dt) {
     }
   });
 
-  const h = match.hashi, g = world.hashi;
+  const h = match.hashi, tip = world.serve(h, dt);
   world.danger.visible = h.state === 'warn';
-  g.visible = h.state !== 'idle';
   if (h.state === 'warn') {
     world.danger.position.set(h.x, 0.06, h.z);
     world.danger.material.opacity = 0.55 + 0.45 * Math.sin(time * 18);
     world.danger.scale.setScalar(1 + Math.max(0, h.t - 0.7) * 0.7);
-    g.position.set(h.x, 0.3 + Math.min(1, h.t / 0.45) * 2.6 + Math.max(0, h.t - 1.2) * 14, h.z);
-    g.userData.s1.rotation.z = -0.16; g.userData.s0.rotation.z = 0.16;
-  } else if (h.state === 'leave') {
-    g.position.y += dt * 12 * Math.max(0, 0.8 - h.t);
-    g.userData.s1.rotation.z = -0.04; g.userData.s0.rotation.z = 0.04;
-    if (h.caught) meshes[h.caught.id].position.set(g.position.x, g.position.y - 0.2, g.position.z);
-  }
+  } else if (h.state === 'leave' && h.caught && tip) meshes[h.caught.id].position.set(tip.x, tip.y - 0.2, tip.z);
+  // eaten: once it has reached the mouth it is gone
+  if (h.state === 'leave' && h.caught && !tip) meshes[h.caught.id].visible = false;
+  if (h.state === 'idle') match.fighters.forEach((f, i) => { if (meshes[i].userData.grabbed) meshes[i].visible = false; });
 
   for (let i = falling.length - 1; i >= 0; i--) {
     const d = falling[i];
@@ -581,7 +577,7 @@ function tick(dt, draw = true) {
   if (draw) {
     const p = me();
     world.update(dt, time, {
-      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, focus, excited: excited > 0 || phase === 'title',
+      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.state !== 'idle', focus, excited: excited > 0 || phase === 'title',
       watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }
