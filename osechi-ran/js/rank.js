@@ -8,14 +8,14 @@ export const rankName = pt => RANKS[Math.max(0, rankOf(Number(pt) || 0))][1];
 export const points = () => { try { return Math.max(0, Number(localStorage.getItem('osechi-points')) || 0); } catch { return 0; } };
 
 // how='solo' grows with the winning streak; how='online' is a match against strangers
-export function record(won, how, round = 1) {
+export function record(won, how, round = 1, bonus = 0) {
   const before = points();
   // losing is gentle up to the middle rank, so beginners keep climbing
   const loss = rankOf(before) <= 3 ? -5 : how === 'online' ? -15 : -10;
   const change = won ? (how === 'online' ? 40 : 20 + Math.min(20, (round - 1) * 5)) : loss;
-  const after = Math.max(0, before + change);
+  const after = Math.max(0, before + change + bonus);
   try { localStorage.setItem('osechi-points', after); } catch { /* private mode */ }
-  return { before, after, change: after - before, up: rankOf(after) - rankOf(before) };
+  return { before, after, bonus, change: after - before, up: rankOf(after) - rankOf(before) };
 }
 export const toNext = pt => { const n = RANKS[rankOf(pt) + 1]; return n ? `次の「${n[1]}」まで ${n[0] - pt}点` : '最高位'; };
 

@@ -509,18 +509,24 @@ function makeIseEbi() {
 
   // b is the match's lobster state
   function show(b, time) {
-    g.visible = !!b && (b.state === 'warn' || b.state === 'rampage' || b.state === 'leave');
+    g.visible = !!b && b.state !== 'wait' && b.state !== 'gone';
     if (!g.visible) return;
     g.position.set(b.x, 0, b.z);
-    const warn = b.state === 'warn', leave = b.state === 'leave';
-    ring.visible = !leave; ring.material.opacity = warn ? 0.55 + 0.45 * Math.sin(time * 18) : 0.45;
-    body.visible = !warn || b.t < 0.7;
+    const warn = b.state === 'warn', leave = b.state === 'leave', roar = b.state === 'roar', down = b.state === 'down';
+    ring.visible = !leave && !down; ring.material.opacity = warn ? 0.55 + 0.45 * Math.sin(time * 18) : 0.45;
+    body.visible = !warn || b.t < 1.3;
     const gone = leave ? 1 - Math.max(0, b.t) / 1.2 : 0;
-    body.position.set(0, warn ? Math.max(0, b.t / 0.7) * 14 : gone * gone * 16 + Math.abs(Math.sin(time * 11)) * 0.1, -gone * 8);
+    body.position.set(0, warn ? Math.max(0, b.t / 1.3) ** 2 * 13 : gone * gone * 16 + Math.abs(Math.sin(time * 11)) * 0.1, -gone * 8);
     if (b.state === 'rampage' && Math.hypot(b.vx, b.vz) > 0.5) body.rotation.y = Math.atan2(b.vx, b.vz);
-    else if (warn) body.rotation.y = 0;  // face the camera on the way down
-    feelers.forEach((f, i) => f.rotation.set(Math.sin(time * 6 + i) * 0.18, Math.sin(time * 4 + i * 2) * 0.25, 0));
-    legs.forEach((l, i) => l.rotation.x = Math.sin(time * 16 + i * 1.7) * 0.35);
+    else if (warn || roar) body.rotation.y = 0;  // face the camera for the entrance
+    // entrance: rear up and shake its feelers; defeat: flip over onto its back and shrink away
+    const rear = roar ? Math.sin(Math.min(1, (1.5 - b.t) / 0.5) * Math.PI / 2) : 0;
+    body.rotation.x = -rear * 0.55; body.position.y += rear * 0.9;
+    body.scale.setScalar(roar ? 1 + rear * 0.3 : down ? Math.max(0.05, Math.min(1, b.t / 0.8)) : 1);
+    const flip = down ? Math.min(1, (2.2 - b.t) / 0.5) : 0;
+    body.rotation.z = flip * Math.PI; if (down) body.position.y = flip * 1.7 + Math.sin(flip * Math.PI) * 2;
+    feelers.forEach((f, i) => f.rotation.set(Math.sin(time * (roar ? 30 : 6) + i) * (roar ? 0.35 : 0.18), Math.sin(time * 4 + i * 2) * 0.25, 0));
+    legs.forEach((l, i) => l.rotation.x = Math.sin(time * (down ? 30 : 16) + i * 1.7) * 0.35);
   }
   return { group: g, show };
 }
@@ -753,9 +759,39 @@ export function createScene(canvas) {
     dist = Math.max(22, 10.6 / (2 * th * camera.aspect));
   }
 
+  // the plate a losing dish is served on, set far above the room
+  const PLATE_Y = 60, steam = [];
+  let served = null;
+  function plate(kind) {
+    if (served) { scene.remove(served); served = null; steam.length = 0; }
+    if (!kind) return;
+    served = new THREE.Group(); served.position.y = PLATE_Y; scene.add(served);
+    const china = lacquer('#f4efe2', { roughness: 0.25 }), rim = lacquer('#1d3a78'), gold = mat('#d6a94f', { metalness: 1, roughness: 0.3 });
+    mesh(new THREE.CylinderGeometry(1.45, 1.05, 0.16, 64), china, 0, -0.08, 0, served);
+    for (const [r, t, m] of [[1.43, 0.045, gold], [1.24, 0.03, rim], [1.14, 0.012, rim]]) mesh(new THREE.TorusGeometry(r, t, 8, 72), m, 0, 0.01, 0, served).rotation.x = Math.PI / 2;
+    const cloth = mesh(new THREE.BoxGeometry(14, 0.1, 14), lacquer('#2a0c08', { roughness: 0.6 }), 0, -0.24, 0, served); cloth.receiveShadow = true;
+    const food = models[kind](); food.scale.setScalar(1.35); food.position.y = 0.02; served.add(food);
+    const leaf = lacquer('#2f6b25', { roughness: 0.5 }), berry = lacquer('#c4160c');
+    for (const [x, z, a] of [[-0.95, -0.35, 0.6], [-0.75, -0.65, 1.3], [-1.05, -0.02, 0.1]]) {
+      const l = mesh(new THREE.SphereGeometry(0.3, 20, 10), leaf, x, 0.08, z, served); l.scale.set(1.3, 0.1, 0.5); l.rotation.y = a;
+    }
+    for (const [x, z] of [[-0.72, -0.38], [-0.6, -0.5], [-0.8, -0.2]]) mesh(new THREE.SphereGeometry(0.09, 16, 12), berry, x, 0.14, z, served);
+    for (const s of [0, 0.17]) { const c = mesh(new THREE.CylinderGeometry(0.045, 0.02, 2.9, 10), lacquer('#8c150c'), 0.05, -0.1, 1.72 + s, served); c.rotation.z = Math.PI / 2; }
+    const warm = new THREE.PointLight('#ffd9a8', 26, 12, 1.6); warm.position.set(1.6, 2.6, 2); served.add(warm);
+    const back = new THREE.PointLight('#ff8a4a', 14, 10, 1.6); back.position.set(-2, 1.4, -2); served.add(back);
+    for (let i = 0; i < 7; i++) {
+      const p = mesh(new THREE.SphereGeometry(0.3, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }), 0, 1, 0, served, false);
+      steam.push(p);
+    }
+  }
+
   const look = V(0, 0.4, -1.6), want = V(), focus = V();
   let shake = 0;
   function update(dt, time, view) {
+    if (served) {  // close-up of the dish on its plate
+      served.rotation.y = Math.sin(time * 0.5) * 0.5;
+      steam.forEach((p, i) => { const k = (time * 0.35 + i / steam.length) % 1; p.position.set(Math.sin(i * 2.4 + time) * 0.3, 0.7 + k * 0.8, Math.cos(i * 1.7) * 0.25); p.scale.set(0.16 + k * 0.2, 0.3 + k * 0.4, 0.16 + k * 0.2); p.material.opacity = Math.sin(k * Math.PI) * 0.045; });
+    }
     // camera: slow orbit on the title; in a match it follows your dish from behind
     const who = view.title || view.reach ? null : view.watch;  // while chopsticks are out, show who reaches
     const fov = who ? 56 : 45;
@@ -768,8 +804,17 @@ export function createScene(canvas) {
     if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
     look.lerp(focus, 1 - Math.exp(-(who ? 3 : 6) * dt));
     want.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(dist * zoom).add(look);
+    if (view.cine) {  // swing down low and close for the lobster's entrance
+      const c = view.cine, a = Math.sin(time * 0.9) * 0.22;
+      want.set(c.x + Math.sin(a) * dist * 0.6, dist * 0.22, c.z + Math.cos(a) * dist * 0.6);
+      look.set(c.x, 2, c.z);
+    }
     camera.position.lerp(want, 1 - Math.exp(-(who ? 2.5 : 5) * dt));
     camera.lookAt(look);
+    if (view.plate && served) {
+      if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); }
+      camera.position.set(0, PLATE_Y + 4.2, 7.8); camera.lookAt(0, PLATE_Y + 0.15, 0);
+    }
     shake *= Math.exp(-7 * dt);
     camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
 
@@ -813,5 +858,5 @@ export function createScene(canvas) {
     return ray.ray.intersectPlane(ground, V());
   };
 
-  return { fx, setShots, scene, resize, update, burst, pick, serve: server.serve, boss: iseebi.show, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { fx, setShots, scene, resize, update, burst, pick, serve: server.serve, boss: iseebi.show, plate, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

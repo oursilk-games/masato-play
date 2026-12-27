@@ -54,7 +54,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: { state: 'idle', t: 9 + rand() * 4, x: 0, z: 0 },
     steer: null, shots: [], bolts: [],
-    boss: { state: rand() < BOSS_ODDS ? 'wait' : 'gone', t: 3 + rand() * 2, x: 0, z: 0, vx: 0, vz: 0 },
+    raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 3 + rand() * 2, x: 0, z: 0, vx: 0, vz: 0 },
   };
 }
 
@@ -88,6 +88,7 @@ export function tap(m, f) {
   if (!f.alive || m.over) return;
   f.boost = Math.min(BOOST_MAX, f.boost + (f.boost < 30 ? 3 : 2));
   f.idle = 0;
+  hurt(m, 0.6);  // mashing wears the lobster down too
   const foe = nearestEnemy(m, f);
   if (foe && f.y <= 0.05) {
     const dx = foe.x - f.x, dz = foe.z - f.z, d = len(dx, dz) || 1;
@@ -99,6 +100,7 @@ const ANCHOR = 0.1;  // share of a knockback that 魔よけの波動 lets throug
 
 // Everything within reach is thrown outward from (x, z).
 function blast(m, x, z, owner, radiusOf, speed) {
+  if (owner !== -1 && raid(m)) return;
   for (const f of m.fighters) {
     if (!f.alive || f.owner === owner) continue;
     const dx = f.x - x, dz = f.z - z, d = len(dx, dz) || 1;
@@ -119,6 +121,7 @@ function lunge(m, f, speed, time) {
 export function useSpecial(m, f) {
   if (!f.alive || f.clone || f.gauge < 100 || f.y > 0.05 || m.over) return false;
   f.gauge = 0;
+  hurt(m, 14);
   if (f.kind === 'ebi') {
     lunge(m, f, 16, 0.7);
   } else if (f.kind === 'kuromame') {
@@ -226,9 +229,11 @@ function stepSpecials(m, dt) {
   for (const s of m.shots) {
     s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt;
     if (Math.abs(s.x) > HALF || Math.abs(s.z) > HALF) s.life = 0;
+    if (s.life > 0 && m.boss.state === 'rampage' && len(s.x - m.boss.x, s.z - m.boss.z) < BOSS_R) { s.life = 0; hurt(m, 3); }
     for (const f of m.fighters) {
       if (s.life <= 0 || !f.alive || f.owner === s.owner || f.y > 0.8) continue;
       if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22 * (s.size || 1)) continue;
+      if (raid(m)) break;
       const k = (s.power || 24) / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
       f.vx = s.vx / 9 * k; f.vz = s.vz / 9 * k; f.vy = 6; f.y = Math.max(f.y, 0.06); s.life = 0;
       m.events.push({ type: 'pip', x: s.x, z: s.z });
@@ -254,6 +259,11 @@ function collide(m, a, b) {
   if (!a.alive || !b.alive || a.owner === b.owner || a.slam || b.slam) return;
   const dx = b.x - a.x, dz = b.z - a.z, d = len(dx, dz), min = radius(a) + radius(b);
   if (d >= min || d === 0) return;
+  if (raid(m)) {  // allies only jostle
+    const push = (min - d) / 2 / d;
+    a.x -= dx * push; a.z -= dz * push; b.x += dx * push; b.z += dz * push;
+    return;
+  }
   if (a.clone) return explode(m, a, b);
   if (b.clone) return explode(m, b, a);
   const nx = dx / d, nz = dz / d, overlap = min - d;
@@ -283,22 +293,39 @@ function collide(m, a, b) {
   m.events.push({ type: 'hit', x: a.x + nx * radius(a), z: a.z + nz * radius(a), power: closing, a, b });
 }
 
-// A giant Ise lobster drops in once a match, charges at whoever is closest, and leaves.
+// A giant Ise lobster drops in as a rare raid: everyone stops fighting and takes it on together.
 export const BOSS_R = 1.5;
+export const BOSS_HP = 460;
+export const rig = { boss: false };  // force the raid, for trying it out
+export const raid = m => m.boss.state !== 'wait' && m.boss.state !== 'gone' && m.boss.state !== 'leave';
+
+function hurt(m, amount) {
+  const b = m.boss;
+  if (b.state !== 'rampage') return;
+  b.hp = Math.max(0, b.hp - amount);
+  if (b.hp > 0) return;
+  b.state = 'down'; b.t = 2.2; b.beaten = true;
+  m.events.push({ type: 'boss-down', x: b.x, z: b.z });
+}
+
 function stepBoss(m, dt) {
   const b = m.boss;
   if (b.state === 'gone') return;
   b.t -= dt;
   if (b.state === 'wait') {
     if (b.t > 0) return;
-    const a = m.rand() * Math.PI * 2;
-    b.state = 'warn'; b.t = 1.8; b.x = Math.cos(a) * 1.5; b.z = Math.sin(a) * 1.5;
+    b.state = 'warn'; b.t = 3.2; b.x = 0; b.z = -0.8;
+    m.shots = []; m.bolts = [];
     m.events.push({ type: 'boss-warn' });
   } else if (b.state === 'warn') {
     if (b.t > 0) return;
-    blast(m, b.x, b.z, -1, 2.8, 22);
-    b.state = 'rampage'; b.t = 12; b.vx = b.vz = 0;
+    blast(m, b.x, b.z, -1, 3, 18);
+    b.state = 'roar'; b.t = 1.5; b.vx = b.vz = 0;
     m.events.push({ type: 'boss-land', x: b.x, z: b.z });
+  } else if (b.state === 'roar') {
+    if (b.t > 0) return;
+    b.state = 'rampage'; b.t = 18;
+    m.events.push({ type: 'boss-fight' });
   } else if (b.state === 'rampage') {
     let prey = null, bd = Infinity;
     for (const f of m.fighters) {
@@ -307,9 +334,9 @@ function stepBoss(m, dt) {
       const d = len(f.x - b.x, f.z - b.z);
       if (d < bd) { bd = d; prey = f; }
     }
-    if (prey) { const d = bd || 1; b.vx += (prey.x - b.x) / d * 22 * dt; b.vz += (prey.z - b.z) / d * 22 * dt; }
+    if (prey) { const d = bd || 1; b.vx += (prey.x - b.x) / d * 18 * dt; b.vz += (prey.z - b.z) / d * 18 * dt; }
     const sp = len(b.vx, b.vz);
-    if (sp > 7.5) { b.vx *= 7.5 / sp; b.vz *= 7.5 / sp; }
+    if (sp > 6) { b.vx *= 6 / sp; b.vz *= 6 / sp; }
     b.x += b.vx * dt; b.z += b.vz * dt;
     const lim = HALF - BOSS_R;
     if (Math.abs(b.x) > lim) { b.x = Math.sign(b.x) * lim; b.vx *= -1; }
@@ -317,12 +344,13 @@ function stepBoss(m, dt) {
     for (const f of m.fighters) {
       if (!f.alive || f.bonk > 0 || f.y > 1.4 || len(f.x - b.x, f.z - b.z) > BOSS_R + radius(f)) continue;
       const d = len(f.x - b.x, f.z - b.z) || 1;
-      const k = 24 / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
+      const k = 17 / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1);
       f.vx = (f.x - b.x) / d * k; f.vz = (f.z - b.z) / d * k; f.vy = 7; f.y = Math.max(f.y, 0.06);
-      f.dash = 0; f.slam = false; f.bonk = 1.1;
+      f.dash = 0; f.slam = false; f.bonk = 0.9;
       m.events.push({ type: 'boss-hit', x: f.x, z: f.z });
+      hurt(m, 6 + Math.min(8, f.boost * 0.16));  // the faster you spin, the harder you hit it
     }
-    if (b.t <= 0) { b.state = 'leave'; b.t = 1.2; m.events.push({ type: 'boss-leave', x: b.x, z: b.z }); }
+    if (b.state === 'rampage' && b.t <= 0) { b.state = 'leave'; b.t = 1.2; m.events.push({ type: 'boss-leave', x: b.x, z: b.z }); }
   } else if (b.t <= 0) b.state = 'gone';
 }
 
@@ -363,7 +391,10 @@ function stepHashi(m, dt) {
 export function step(m, dt) {
   if (m.over) return;
   m.time += dt;
-  const sudden = m.time > SUDDEN_DEATH;
+  const co = raid(m);
+  if (co) m.raided += dt;
+  const clock = m.time - m.raided;  // the raid does not count toward overtime
+  const sudden = clock > SUDDEN_DEATH;
   for (const f of m.fighters) {
     if (!f.alive) continue;
     f.dash -= dt; f.guard -= dt; if (f.anchor > 0) f.anchor -= dt; f.big -= dt; f.giant -= dt;
@@ -373,7 +404,8 @@ export function step(m, dt) {
     }
     f.gauge = Math.min(100, f.gauge + dt * 7);
     let ax = -f.x * 0.75 - f.z * 0.4, az = -f.z * 0.75 + f.x * 0.4;  // bowl + swirl
-    const foe = nearestEnemy(m, f);
+    const foe = co ? (m.boss.state === 'rampage' ? m.boss : null) : nearestEnemy(m, f);
+    if (co && !foe) { const calm = Math.exp(-3 * dt); f.vx *= calm; f.vz *= calm; }  // hold still for the entrance
     if (foe && f.dash <= 0) {
       const d = len(foe.x - f.x, foe.z - f.z) || 1;
       ax += (foe.x - f.x) / d * f.seek; az += (foe.z - f.z) / d * f.seek;
@@ -409,7 +441,7 @@ export function step(m, dt) {
     const lim = HALF - radius(f);
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) {
       if (Math.abs(f[p]) <= lim || f[p] * f[v] <= 0) continue;
-      const limit = (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (m.time - SUDDEN_DEATH) * 0.025) : 1);
+      const limit = co ? 99 : (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (clock - SUDDEN_DEATH) * 0.025) : 1);
       if (Math.abs(f[v]) > limit) { eliminate(m, f, 'ringout'); break; }
       f[p] = Math.sign(f[p]) * lim; f[v] *= -0.92;
     }
@@ -427,7 +459,8 @@ export function step(m, dt) {
       if (f.think <= 0) { useSpecial(m, f); f.think = 0.4 + m.rand() * 1.8; }
     }
   }
-  stepHashi(m, dt);
+  if (co) { m.hashi.state = 'idle'; m.hashi.t = Math.max(m.hashi.t, 4); }
+  else stepHashi(m, dt);
   stepBoss(m, dt);
 
   const left = real(m);

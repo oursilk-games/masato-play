@@ -42,6 +42,7 @@ export const hop = () => tone(260, 0.18, 0.15, 'triangle', 620);
 export const tick = b => tone(420 + b * 14, 0.07, 0.12, 'triangle', 640 + b * 16);
 export const boom = () => { tone(90, 0.7, 0.9, 'sine', 30); hiss(500, 0.5, 0.5, 0.8); hiss(2500, 1, 0.2, 0.4); };
 export const special = () => { [587, 784, 880, 1175].forEach((f, i) => koto(f, 0.18, i * 0.05)); hiss(1200, 0.7, 0.4, 0.3); };
+export const siren = () => { for (let i = 0; i < 6; i++) tone(i % 2 ? 620 : 920, 0.42, 0.22, 'square', i % 2 ? 900 : 640, i * 0.45); };
 export const warn = () => { tone(150, 1.6, 0.18, 'sawtooth', 190); tone(159, 1.6, 0.18, 'sawtooth', 200); };
 export const out_ = () => { tone(700, 0.7, 0.25, 'sine', 120); taiko(1); };
 export const win = () => [294, 392, 440, 587, 784].forEach((f, i) => koto(f, 0.22, i * 0.13));
