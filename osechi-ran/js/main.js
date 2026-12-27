@@ -25,6 +25,7 @@ let net = null, room = null, seats = {}, roomState = 'wait', roomMode = '';
 let startsAt = 0, feed = null, outbox = [], seq = 0, heard = 0, sent = { n: 0, t: 0, s: 0 }, heardInput = [], timers = [], lastSnap = 0;
 const seat = () => (room && match?.online ? room.seat : 0);
 const me = () => match.fighters[seat()];
+let silent = false;
 let choosing = false;  // on the title, or picking a dish
 let phase = 'title', pick = 0, round = 1, match = null, meshes = [], drag = null;
 let time = 0, freeze = 0, slow = 0, focus = null, overAt = 0, excited = 0, captionT = 0, popT = 0;
@@ -65,6 +66,7 @@ function toTitle() {
   quitRoom();
   phase = 'title'; round = 1; A.bgm(false); newMatch(); show('title');
   $('title').classList.toggle('choosing', choosing);
+  titleMusic();
   const k = S.KINDS[S.ORDER[pick]];
   $('name').textContent = k.name;
   $('skill').innerHTML = `ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}`;
@@ -238,6 +240,17 @@ addEventListener('keydown', e => {
 const turn = d => { A.unlock(); pick = (pick + d + S.ORDER.length) % S.ORDER.length; A.taiko(0.4); toTitle(); };
 $('best').onclick = () => { A.unlock(); $('ladder-list').innerHTML = R.ladder(R.points()); $('ladder').hidden = false; };
 $('ladder').onclick = () => { $('ladder').hidden = true; };
+// The title film loops its music. Browsers only allow sound after a tap, so it starts silent until then.
+function titleMusic() {
+  const mv = $('mv');
+  if (phase !== 'title' || choosing) { mv.pause(); $('soundhint').hidden = true; return; }
+  mv.muted = silent;
+  mv.play().then(() => { $('soundhint').hidden = true; }, () => {
+    mv.muted = true; $('soundhint').hidden = silent;
+    mv.play().catch(() => {});
+  });
+}
+addEventListener('pointerdown', e => { if (phase === 'title' && !choosing && !e.target.closest('button')) titleMusic(); });
 $('begin').onclick = () => { A.unlock(); A.taiko(); choosing = true; toTitle(); };
 $('to-top').onclick = () => { choosing = false; toTitle(); };
 $('prev').onclick = () => turn(-1);
@@ -256,6 +269,7 @@ $('copy').onclick = () => {
 $('mute').onclick = () => {
   A.unlock();
   const m = A.toggle(); $('mute').textContent = m ? '音 なし' : '音 あり';
+  silent = m; titleMusic();
   if (!m && phase === 'fight') A.bgm(true);
 };
 
