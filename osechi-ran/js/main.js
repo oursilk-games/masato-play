@@ -234,7 +234,13 @@ function pose(dt) {
       const squash = Math.sin(time * 14 + i * 2) * 0.025;
       u.tilt.scale.set(1 + squash, 1 - squash, 1 + squash);
       obj.position.set(f.x, f.y, f.z);
-      if (u.mark) u.mark.position.y = 2 + Math.sin(time * 7) * 0.12;
+      if (u.mark) {
+        // the name tag introduces you, then gets out of the way and leaves a small arrow
+        const intro = phase !== 'fight' || match.time < 2.5;
+        u.mark.children[2].visible = intro;
+        u.mark.scale.setScalar(intro ? 1 : 0.55);
+        u.mark.position.y = (intro ? 2 : 1.6) + Math.sin(time * 7) * (intro ? 0.12 : 0.06);
+      }
       u.ring.position.y = 0.06 - f.y / obj.scale.y;  // the spin mark stays on the floor
       const size = (f.clone ? 0.68 : 1) * (f.giant > 0 ? 1.65 : f.big > 0 ? 1.3 : 1);
       obj.scale.setScalar(obj.scale.x + (size - obj.scale.x) * Math.min(1, dt * 10));
