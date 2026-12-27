@@ -543,7 +543,7 @@ function makeIseEbi() {
     feelers.forEach((f, i) => f.rotation.set(Math.sin(time * (roar ? 30 : 6) + i) * (roar ? 0.35 : 0.18), Math.sin(time * 4 + i * 2) * 0.25, 0));
     legs.forEach((l, i) => l.rotation.x = Math.sin(time * (down ? 30 : 16) + i * 1.7) * 0.35);
   }
-  return { group: g, show };
+  return { group: g, body, feelers, legs, show };
 }
 
 // Long serving chopsticks and the arm of whoever at the table is nearest to the prey.
@@ -782,7 +782,7 @@ export function createScene(canvas) {
 
   // the plate a losing dish is served on, set far above the room
   const PLATE_Y = 60, steam = [];
-  let served = null;
+  let served = null, feast = false;
   function plate(kind) {
     if (served) { scene.remove(served); served = null; steam.length = 0; }
     if (!kind) return;
@@ -791,15 +791,40 @@ export function createScene(canvas) {
     mesh(new THREE.CylinderGeometry(1.45, 1.05, 0.16, 64), china, 0, -0.08, 0, served);
     for (const [r, t, m] of [[1.43, 0.045, gold], [1.24, 0.03, rim], [1.14, 0.012, rim]]) mesh(new THREE.TorusGeometry(r, t, 8, 72), m, 0, 0.01, 0, served).rotation.x = Math.PI / 2;
     const cloth = mesh(new THREE.BoxGeometry(14, 0.1, 14), lacquer('#2a0c08', { roughness: 0.6 }), 0, -0.24, 0, served); cloth.receiveShadow = true;
-    const food = models[kind](); food.scale.setScalar(1.35); food.position.y = 0.02; served.add(food);
+    // the lobster from a won raid gets a bigger serving: itself, whole, with lemon
+    feast = kind === 'ise';
+    const lobster = feast && makeIseEbi();
+    const food = feast ? lobster.body : models[kind]();
+    if (feast) {  // served whole, sugata-zukuri: legs tucked away, feelers swept back, the meat laid on the tail
+      lobster.legs.forEach(l => { l.visible = false; });
+      const meat = lacquer('#fff6ef', { roughness: 0.18 }), blush = lacquer('#ff9a8a', { roughness: 0.2 });
+      for (let i = 0; i < 6; i++) {
+        const k = 1 - i * 0.07, z = -0.35 - i * 0.33, y = 1.2 - i * 0.075;
+        for (const [r, m, dy, sx, sy, sz] of [[0.33, meat, 0, 1.45, 0.55, 0.62], [0.2, blush, 0.15, 1.7, 0.22, 0.55]]) {
+          const o = mesh(new THREE.SphereGeometry(r * k, 20, 14), m, 0, y + dy * k, z, food); o.scale.set(sx, sy, sz); o.rotation.x = -0.45;
+        }
+      }
+      lobster.feelers.forEach((f, i) => { f.rotation.set(-0.35, (i ? -1 : 1) * 0.55, 0); f.scale.setScalar(0.75); });
+    }
+    food.scale.setScalar(feast ? 0.66 : 1.35); food.position.y = 0.02; served.add(food);
+    if (feast) {
+      food.rotation.y = 0.75; food.position.set(0.12, -0.12, 0.1);
+      const rind = lacquer('#f2c318', { roughness: 0.35 }), pulp = lacquer('#ffe98a', { roughness: 0.25 });
+      for (const [x, z, a] of [[0.85, 0.7, 0.5], [1.05, 0.35, 1.1], [-0.55, 0.9, -0.4]]) {
+        const slice = new THREE.Group(); slice.position.set(x, 0.12, z); slice.rotation.set(-0.25, a, 0); served.add(slice);
+        mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.07, 28), rind, 0, 0, 0, slice);
+        mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.085, 28), pulp, 0, 0, 0, slice);
+        for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.46, 0.09, 0.015), rind, 0, 0.002, 0, slice).rotation.y = i * Math.PI / 4;
+      }
+    }
     const leaf = lacquer('#2f6b25', { roughness: 0.5 }), berry = lacquer('#c4160c');
     for (const [x, z, a] of [[-0.95, -0.35, 0.6], [-0.75, -0.65, 1.3], [-1.05, -0.02, 0.1]]) {
       const l = mesh(new THREE.SphereGeometry(0.3, 20, 10), leaf, x, 0.08, z, served); l.scale.set(1.3, 0.1, 0.5); l.rotation.y = a;
     }
     for (const [x, z] of [[-0.72, -0.38], [-0.6, -0.5], [-0.8, -0.2]]) mesh(new THREE.SphereGeometry(0.09, 16, 12), berry, x, 0.14, z, served);
     for (const s of [0, 0.17]) { const c = mesh(new THREE.CylinderGeometry(0.045, 0.02, 2.9, 10), lacquer('#8c150c'), 0.05, -0.1, 1.72 + s, served); c.rotation.z = Math.PI / 2; }
-    const warm = new THREE.PointLight('#ffd9a8', 26, 12, 1.6); warm.position.set(1.6, 2.6, 2); served.add(warm);
-    const back = new THREE.PointLight('#ff8a4a', 14, 10, 1.6); back.position.set(-2, 1.4, -2); served.add(back);
+    const warm = new THREE.PointLight('#ffd9a8', feast ? 9 : 26, 12, 1.6); warm.position.set(1.6, 2.6, 2); served.add(warm);
+    const back = new THREE.PointLight('#ff8a4a', feast ? 8 : 14, 10, 1.6); back.position.set(-2, 1.4, -2); served.add(back);
     for (let i = 0; i < 7; i++) {
       const p = mesh(new THREE.SphereGeometry(0.3, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }), 0, 1, 0, served, false);
       steam.push(p);
@@ -810,7 +835,7 @@ export function createScene(canvas) {
   let shake = 0;
   function update(dt, time, view) {
     if (served) {  // close-up of the dish on its plate
-      served.rotation.y = Math.sin(time * 0.5) * 0.5;
+      served.rotation.y = Math.sin(time * 0.5) * (feast ? 0.18 : 0.5);
       steam.forEach((p, i) => { const k = (time * 0.35 + i / steam.length) % 1; p.position.set(Math.sin(i * 2.4 + time) * 0.3, 0.7 + k * 0.8, Math.cos(i * 1.7) * 0.25); p.scale.set(0.16 + k * 0.2, 0.3 + k * 0.4, 0.16 + k * 0.2); p.material.opacity = Math.sin(k * Math.PI) * 0.045; });
     }
     // camera: slow orbit on the title; in a match it follows your dish from behind
@@ -834,7 +859,7 @@ export function createScene(canvas) {
     camera.lookAt(look);
     if (view.plate && served) {
       if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); }
-      camera.position.set(0, PLATE_Y + 4.2, 7.8); camera.lookAt(0, PLATE_Y + 0.15, 0);
+      camera.position.set(0, PLATE_Y + (feast ? 6.8 : 4.2), feast ? 7.3 : 7.8); camera.lookAt(0, PLATE_Y + 0.15, 0);
     }
     shake *= Math.exp(-7 * dt);
     camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;

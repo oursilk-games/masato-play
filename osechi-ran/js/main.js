@@ -238,12 +238,12 @@ function showResult() {
   $('copy').textContent = '結果をコピー';
   if (beaten) {
     $('verdict').textContent = '討伐';
-    $('story').textContent = `伊勢海老を討ち取った。\n今年のお重は、全員の勝ち。`;
+    $('story').textContent = `伊勢海老を討ち取った。\n今夜のごちそうは、全員のもの。`;
   }
   match.won = won;
   // a loser's dish is served up, close and appetising
-  $('result').classList.toggle('served', !won);
-  world.plate(won ? null : me().kind);
+  $('result').classList.toggle('served', !won || beaten);
+  world.plate(beaten ? 'ise' : won ? null : me().kind);
   if (!won && match.online) $('story').textContent = `${mine}は、お皿へ。`;
   $('alarm').hidden = $('raid').hidden = true;
   // friends' rooms don't move the rank, or two friends could trade wins up the ladder
@@ -641,7 +641,7 @@ function tick(dt, draw = true) {
   if (draw) {
     const p = me();
     world.update(dt, time, {
-      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
+      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && (!match.won || match.boss.beaten), focus, excited: excited > 0 || phase === 'title',
       watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }
