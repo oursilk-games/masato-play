@@ -2,6 +2,7 @@
 import { createScene, makeFighter } from './scene.js';
 import * as S from './sim.js';
 import * as A from './audio.js';
+import * as R from './rank.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage'), canvas = $('view');
@@ -12,7 +13,7 @@ const store = {
 
 // wait briefly for the brush font so canvas textures use it
 try {
-  await Promise.race([document.fonts.load('800 100px "Shippori Mincho B1"', '寿重箱福春謹賀新年迎おせちバトルロワイヤル'), new Promise(r => setTimeout(r, 2500))]);
+  await Promise.race([document.fonts.load('800 100px "Shippori Mincho B1"', '寿重箱福春謹賀新年迎おせちバトルロワイヤル一念発起日進月歩切磋琢磨勇猛果敢百戦錬磨一騎当千天下無双'), new Promise(r => setTimeout(r, 2500))]);
 } catch { /* system mincho is fine */ }
 
 const world = createScene(canvas);
@@ -65,7 +66,8 @@ function toTitle() {
   const k = S.KINDS[S.ORDER[pick]];
   $('name').textContent = k.name;
   $('skill').innerHTML = `ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}`;
-  $('best').textContent = store.get() ? `最高 ${store.get()}連勝` : '最後の一つになれば勝ち';
+  const pt = R.points();
+  $('best').innerHTML = `<b>${R.rankName(pt)}</b>${pt}点　${R.toNext(pt)}${store.get() ? `<br>最高 ${store.get()}連勝` : ''}`;
 }
 function toAim() {
   phase = 'ready'; newMatch(); show('hud'); tally = { hits: 0, big: 0 };
@@ -208,6 +210,16 @@ function showResult() {
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   $('copy').textContent = '結果をコピー';
   match.won = won;
+  // friends' rooms don't move the rank, or two friends could trade wins up the ladder
+  const ranked = !match.online || roomMode === 'random';
+  const box = $('rank');
+  if (!ranked) { box.innerHTML = '友達との対戦は、ランクが変わりません'; return; }
+  const humans = match.fighters.filter(f => f.human && !f.clone).length;
+  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', round);
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<b>${R.rankName(r.after)}</b>${r.after}点（${r.change >= 0 ? '+' : ''}${r.change}）`;
+  resultText += `ランク「${R.rankName(r.after)}」`;
+  $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
+  if (r.up > 0) { pop('昇格！'); A.win(); }
 }
 
 // input: tap the field to speed up, plus one button for the special
@@ -258,8 +270,8 @@ async function enter(how, code) {
   note('接続しています…'); $('o-menu').hidden = true;
   try {
     net ||= await import('./net.js');
-    const kind = S.ORDER[pick];
-    const r = how === 'create' ? await net.create(kind, 'friend') : how === 'join' ? await net.join(code, kind) : await net.random(kind);
+    const kind = S.ORDER[pick], pt = R.points();
+    const r = how === 'create' ? await net.create(kind, 'friend', pt) : how === 'join' ? await net.join(code, kind, pt) : await net.random(kind, pt);
     if (phase !== 'online') { r.leave(); return; }
     attach(r);
   } catch (e) {
@@ -293,7 +305,7 @@ function showRoom() {
   $('o-start').hidden = random || !room.host;
   $('o-seats').innerHTML = [0, 1, 2, 3].map(i => {
     const p = seats[i], k = p && S.KINDS[p.kind];
-    return `<li class="${i === room.seat ? 'me' : ''}">${k ? `${k.name}　${i === room.seat ? '（あなた）' : '参加中'}` : '空き（始まるとCPU）'}</li>`;
+    return `<li class="${i === room.seat ? 'me' : ''}">${k ? `${k.name}　${R.rankName(p.pt)}　${i === room.seat ? '（あなた）' : ''}` : '空き（始まるとCPU）'}</li>`;
   }).join('');
   note(random ? '少し待っても来なければ、CPUと始めます' : room.host ? '友達がそろったら「はじめる」' : '部屋を作った人が始めるのを待っています');
 }

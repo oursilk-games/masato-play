@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>おせちバトルロワイヤル</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="おせちバトルロワイヤル">
+<meta property="og:description" content="おせちが重箱で大乱闘。最後の一つになれば勝ち。">
+<meta property="og:url" content="https://tera4392-ship-it.github.io/masato-play/osechi-ran/">
+<meta property="og:image" content="https://tera4392-ship-it.github.io/masato-play/osechi-ran/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="おせちバトルロワイヤルは、おせちの具になって重箱の中で回りながらぶつかり合う縦画面の3Dバトルゲーム。画面を連打して加速し、必殺技で相手を場外へ吹っ飛ばして最後の一つを目指す。暗い和室、提灯、漆の重箱の見た目。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap">
 <style>
@@ -76,6 +84,10 @@
   #o-key { font-size: 18px; } #o-key b { display: block; font-size: 46px; letter-spacing: .25em; color: #ffd166; }
   #o-seats { list-style: none; margin: 10px 0; } #o-seats li { padding: 5px 0; border-bottom: 1px solid rgba(244,232,207,.25); } #o-seats li.me { color: #ffd166; }
   #o-note { min-height: 1.6em; margin-top: 10px; font-size: 14px; color: #e2b866; }
+  #best b { display: block; font-size: 26px; letter-spacing: .2em; color: #ffd166; }
+  #rank { font-size: 14px; text-align: center; margin: 6px 0; }
+  #rank b { display: block; font-size: 30px; letter-spacing: .2em; color: #ffd166; }
+  #rank em { display: block; font-style: normal; font-weight: 800; color: #ff6a3a; font-size: 20px; } #rank em.down { color: #9fb4e0; }
   #error { padding: 40px 24px; line-height: 2; }
   #keys { position: fixed; z-index: 2; left: 8px; bottom: 76px; padding: 10px 12px; font-size: 13px; line-height: 2; background: rgba(12,5,2,.82); border: 1px solid rgba(226,184,102,.6); pointer-events: none; }
   #keys b { display: block; color: #e2b866; letter-spacing: .2em; text-align: center; }
@@ -130,6 +142,7 @@
     <div id="verdict"></div>
     <div id="story"></div>
     <div id="stats"></div>
+    <div id="rank"></div>
     <button class="red" id="again"></button>
     <div class="sub">
       <a id="post" target="_blank" rel="noopener">Xで見せる</a>

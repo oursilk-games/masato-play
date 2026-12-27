@@ -47,20 +47,20 @@ class Room {
   }
 }
 
-export async function create(kind, mode) {
+export async function create(kind, mode, pt) {
   await connect();
   for (let i = 0; i < 5; i++) {
     const code = code4();
     if (await read(`rooms/${code}/host`)) continue;
     const room = new Room(code, 0);
-    await D.set(at(room.path), { host: uid, mode, state: 'wait', seats: { 0: { uid, kind } } });
+    await D.set(at(room.path), { host: uid, mode, state: 'wait', seats: { 0: { uid, kind, pt } } });
     room.guard();
     return room;
   }
   throw new Error('full');
 }
 
-export async function join(code, kind) {
+export async function join(code, kind, pt) {
   await connect();
   code = code.trim().toUpperCase();
   if (!/^[A-Z0-9]{4}$/.test(code)) throw new Error('none');
@@ -68,7 +68,7 @@ export async function join(code, kind) {
   if (!host) throw new Error('none');
   if (state !== 'wait') throw new Error('busy');
   for (let seat = 1; seat < 4; seat++) {
-    const got = await D.runTransaction(at(`rooms/${code}/seats/${seat}`), cur => (cur ? undefined : { uid, kind }), { applyLocally: false });
+    const got = await D.runTransaction(at(`rooms/${code}/seats/${seat}`), cur => (cur ? undefined : { uid, kind, pt }), { applyLocally: false });
     if (!got.committed) continue;
     const room = new Room(code, seat);
     await D.remove(at(`${room.path}/input/${seat}`)).catch(() => {});
@@ -79,12 +79,12 @@ export async function join(code, kind) {
 }
 
 // strangers: join whoever is waiting, otherwise open a room and wait to be found
-export async function random(kind) {
+export async function random(kind, pt) {
   await connect();
   const fresh = l => l && l.code && Date.now() - l.at < LOBBY_FRESH;
   const open = await read('lobby');
-  if (fresh(open)) try { return await join(open.code, kind); } catch { /* it filled up or left */ }
-  const room = await create(kind, 'random');
+  if (fresh(open)) try { return await join(open.code, kind, pt); } catch { /* it filled up or left */ }
+  const room = await create(kind, 'random', pt);
   let other = null;
   const stale = open?.code;
   const claim = await D.runTransaction(at('lobby'), cur => {
@@ -92,7 +92,7 @@ export async function random(kind) {
     return { code: room.code, at: Date.now() };
   }, { applyLocally: false });
   if (!claim.committed && other) {
-    try { const joined = await join(other, kind); await room.leave(); return joined; } catch { /* stay in our own */ }
+    try { const joined = await join(other, kind, pt); await room.leave(); return joined; } catch { /* stay in our own */ }
   }
   D.onDisconnect(at('lobby')).remove();
   return room;
