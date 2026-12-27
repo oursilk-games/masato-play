@@ -1,22 +1,25 @@
 // Battle rules only: no rendering, so balance can be tested in Node.
 export const HALF = 4.5;          // half width of the box
-export const ESCAPE_SPEED = 23;  // hitting a wall faster than this = ring out
+export const ESCAPE_SPEED = 27;  // hitting a wall faster than this = ring out
 export const BOOST_MAX = 50;     // percent
-export const BEAN_POWER = 0.7;   // a small bean hits this hard, next to the full one
-export const BEAN_FLIGHT = 1.6;  // and is thrown this much further
 export const FADE_EVERY = 0.3;   // no tap for this long: boost drops 1%
 export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
-  ebi:      { name: '海老',   special: '腰曲がり突進', desc: '一直線に突っ込む。外すと自分が危ない', r: 0.68, mass: 1.31, drain: 1.38, seek: 3.2 },
-  kuromame: { name: '黒豆',   special: 'まめ分身',     desc: '三粒に増えて、まめに働く',         r: 0.62, mass: 2.05, drain: 1.2, seek: 2.6 },
-  kamaboko: { name: '蒲鉾',   special: 'ぷるん返し',   desc: '当たってきた相手をはじき返す',     r: 0.70, mass: 1.13, drain: 1.55, seek: 2.4 },
-  datemaki: { name: '伊達巻', special: '大回転',       desc: 'ひと回り太くなって、押し勝つ',       r: 0.72, mass: 1.59, drain: 1.7, seek: 2.3 },
+  ebi:       { name: '海老',     special: '腰曲がり大突進', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.35, seek: 3.2 },
+  kuromame:  { name: '黒豆',     special: 'まめ爆弾',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 1.94, seek: 2.6 },
+  kamaboko:  { name: '蒲鉾',     special: 'ぷるん大波',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.32, seek: 2.4 },
+  datemaki:  { name: '伊達巻',   special: '大回転旋風',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.83, seek: 2.3 },
+  gomame:    { name: 'ごまめ',   special: '田作り三連撃',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.07, seek: 3.0 },
+  kinton:    { name: '栗きんとん', special: '黄金ねばり',   color: '#ffe45c', desc: '全員の足を、黄金で固める',           r: 0.72, mass: 1.39, seek: 2.4 },
+  kazunoko:  { name: '数の子',   special: '子だくさん花火', color: '#fff27a', desc: '粒を全方位にまき散らす',             r: 0.68, mass: 1.92, seek: 2.7 },
+  konbu:     { name: '昆布巻き', special: 'よろこぶ大渦',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.18, seek: 2.6 },
 };
-export const ORDER = ['ebi', 'kuromame', 'kamaboko', 'datemaki'];
+export const ORDER = Object.keys(KINDS);
 
 export function createMatch(playerKind, round = 1, rand = Math.random) {
-  const others = ORDER.filter(k => k !== playerKind);
+  // three rivals drawn from the rest of the box
+  const others = ORDER.filter(k => k !== playerKind).map(k => [rand(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(a => a[1]);
   const spots = [[0, 2.9], [-2.9, 0], [0, -2.9], [2.9, 0]];
   const fighters = [playerKind, ...others].map((kind, i) => {
     const k = KINDS[kind];
@@ -24,7 +27,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random) {
     return {
       id: i, kind, isPlayer: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
-      r: k.r, mass: k.mass * boost, drain: k.drain / boost, seek: k.seek * boost,
+      r: k.r, mass: k.mass * boost, seek: k.seek * boost, frozen: 0, combo: 0, comboWait: 0, vortex: 0,
       spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
       dash: 0, guard: 0, big: 0, life: 0, think: rand() * 1.5,
     };
@@ -32,7 +35,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random) {
   return {
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: { state: 'idle', t: 9 + rand() * 4, x: 0, z: 0 },
-    steer: null,
+    steer: null, shots: [],
   };
 }
 
@@ -73,29 +76,96 @@ export function tap(m, f) {
   }
 }
 
-export function useSpecial(m, f) {
-  if (!f.alive || f.clone || f.gauge < 100 || m.over) return false;
-  f.gauge = 0;
+// Everything within reach is thrown outward from (x, z).
+function blast(m, x, z, owner, radiusOf, speed) {
+  for (const f of m.fighters) {
+    if (!f.alive || f.owner === owner) continue;
+    const dx = f.x - x, dz = f.z - z, d = len(dx, dz) || 1;
+    if (d > radiusOf + radius(f)) continue;
+    const k = speed / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
+    f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
+    f.frozen = 0; f.dash = 0; f.combo = 0;
+  }
+}
+
+function lunge(m, f, speed, time) {
   const foe = nearestEnemy(m, f);
-  if (f.kind === 'ebi' && foe) {
-    const dx = foe.x + foe.vx * 0.12 - f.x, dz = foe.z + foe.vz * 0.12 - f.z, d = len(dx, dz) || 1;
-    f.vx = dx / d * 12; f.vz = dz / d * 12; f.dash = 0.6;
+  if (!foe) return;
+  const dx = foe.x + foe.vx * 0.1 - f.x, dz = foe.z + foe.vz * 0.1 - f.z, d = len(dx, dz) || 1;
+  f.vx = dx / d * speed; f.vz = dz / d * speed; f.dash = time;
+}
+
+export function useSpecial(m, f) {
+  if (!f.alive || f.clone || f.gauge < 100 || f.frozen > 0 || m.over) return false;
+  f.gauge = 0;
+  if (f.kind === 'ebi') {
+    lunge(m, f, 16, 0.7);
   } else if (f.kind === 'kuromame') {
-    for (let i = 0; i < 3; i++) {
-      const a = m.rand() * Math.PI * 2;
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + m.rand();
       m.fighters.push({
         ...f, id: m.fighters.length, clone: true, isPlayer: false,
-        r: 0.46, mass: 0.75, vx: Math.cos(a) * 6, vz: Math.sin(a) * 6,
-        spin: 100, drain: 0, seek: 5, life: 8,
+        r: 0.42, mass: 0.7, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0,
+        seek: 7, life: 8, dash: 0, guard: 0, big: 0, frozen: 0,
       });
     }
   } else if (f.kind === 'kamaboko') {
-    f.guard = 2.4;
+    blast(m, f.x, f.z, f.owner, 2.4, 15); f.guard = 2.4;
   } else if (f.kind === 'datemaki') {
-    f.big = 3.5;
+    blast(m, f.x, f.z, f.owner, 2.0, 14); f.big = 4;
+  } else if (f.kind === 'gomame') {
+    f.combo = 3; f.comboWait = 0;
+  } else if (f.kind === 'kinton') {
+    for (const o of m.fighters) if (o.alive && o.owner !== f.owner) { o.frozen = 2.2; o.vx = o.vz = 0; o.dash = 0; }
+    lunge(m, f, 12, 0.5);
+  } else if (f.kind === 'kazunoko') {
+    for (let i = 0; i < 20; i++) {
+      const a = i / 20 * Math.PI * 2;
+      m.shots.push({ x: f.x, z: f.z, vx: Math.cos(a) * 9, vz: Math.sin(a) * 9, owner: f.owner, life: 0.8 });
+    }
+  } else if (f.kind === 'konbu') {
+    f.vortex = 1.3; f.guard = 1.3;
   }
-  m.events.push({ type: 'special', f });
+  m.events.push({ type: 'special', f, x: f.x, z: f.z });
   return true;
+}
+
+// specials that play out over time
+function stepSpecials(m, dt) {
+  for (const f of m.fighters) {
+    if (!f.alive || f.clone) continue;
+    if (f.combo > 0) {
+      f.comboWait -= dt;
+      if (f.comboWait <= 0) {
+        f.combo--; f.comboWait = 0.42; lunge(m, f, 15, 0.3);
+        m.events.push({ type: 'strike', f, x: f.x, z: f.z });
+      }
+    }
+    if (f.vortex > 0) {
+      f.vortex -= dt;
+      for (const o of m.fighters) {
+        if (!o.alive || o.owner === f.owner) continue;
+        const dx = f.x - o.x, dz = f.z - o.z, d = len(dx, dz) || 1;
+        if (d > 1.3) { o.vx += dx / d * 22 * dt; o.vz += dz / d * 22 * dt; }
+      }
+      if (f.vortex <= 0) {
+        blast(m, f.x, f.z, f.owner, 3.4, 29);
+        m.events.push({ type: 'wave', f, x: f.x, z: f.z });
+      }
+    }
+  }
+  for (const s of m.shots) {
+    s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt;
+    if (Math.abs(s.x) > HALF || Math.abs(s.z) > HALF) s.life = 0;
+    for (const f of m.fighters) {
+      if (s.life <= 0 || !f.alive || f.owner === s.owner || f.y > 0.8) continue;
+      if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.14) continue;
+      const k = 17 / Math.sqrt(f.mass) * (f.guard > 0 ? 0.2 : 1);
+      f.vx += s.vx / 9 * k; f.vz += s.vz / 9 * k; f.vy = 4; f.y = Math.max(f.y, 0.06); s.life = 0;
+      m.events.push({ type: 'pip', x: s.x, z: s.z });
+    }
+  }
+  m.shots = m.shots.filter(s => s.life > 0);
 }
 
 function eliminate(m, f, how) {
@@ -103,23 +173,29 @@ function eliminate(m, f, how) {
   m.events.push({ type: how, f, x: f.x, z: f.z, vx: f.vx, vz: f.vz });
 }
 
+// A small bean goes off on contact: the rival flies, the bean is gone.
+function explode(m, bean, target) {
+  const x = bean.x, z = bean.z;
+  eliminate(m, bean, 'vanish');
+  blast(m, x, z, bean.owner, 0.9, target.guard > 0 ? 9 : 24);
+  m.events.push({ type: 'boom', x, z });
+}
+
 function collide(m, a, b) {
-  if (a.owner === b.owner) return;
+  if (!a.alive || !b.alive || a.owner === b.owner) return;
   const dx = b.x - a.x, dz = b.z - a.z, d = len(dx, dz), min = radius(a) + radius(b);
   if (d >= min || d === 0) return;
+  if (a.clone) return explode(m, a, b);
+  if (b.clone) return explode(m, b, a);
   const nx = dx / d, nz = dz / d, overlap = min - d;
   a.x -= nx * overlap / 2; a.z -= nz * overlap / 2;
   b.x += nx * overlap / 2; b.z += nz * overlap / 2;
   const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
   if (closing <= 0) return;
   // Spinning bodies kick each other harder than plain billiard balls.
-  const kick = closing * 1.5 + 5.8 + (a.spin + b.spin) / 60;
+  const kick = closing * 1.5 + 9.1;
   const push = (f, other, sign) => {
-    // a small bean shoves like its parent would, scaled down
-    const weight = other.clone ? m.fighters[other.owner].mass : other.mass;
-    let k = kick * weight / (f.mass + weight) * (1 + other.boost / 100 * 0.6);
-    if (other.clone) k *= BEAN_POWER;
-    if (f.clone) k = kick * other.mass / (m.fighters[f.owner].mass + other.mass) * BEAN_FLIGHT;
+    let k = kick * other.mass / (f.mass + other.mass) * (1 + other.boost / 100 * 0.6);
     if (f.big > 0) k *= 0.65;            // too big to be thrown far
     if (other.big > 0) k *= 1.2;
     if (other.guard > 0) k *= 2.0;
@@ -127,7 +203,7 @@ function collide(m, a, b) {
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
     f.vx += sign * nx * k - sign * nz * 0.7;
     f.vz += sign * nz * k + sign * nx * 0.7;
-    if (!other.clone) f.gauge = Math.min(100, f.gauge + 9);  // small beans give rivals nothing
+    f.gauge = Math.min(100, f.gauge + 9);
     // knocked into the air: the harder the hit, the higher the flight
     if (f.y <= 0.05) f.vy = Math.min(9, 2 + k * 0.42);
   };
@@ -172,7 +248,7 @@ export function step(m, dt) {
   const sudden = m.time > SUDDEN_DEATH;
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    f.dash -= dt; f.guard -= dt; f.big -= dt;
+    f.dash -= dt; f.guard -= dt; f.big -= dt; f.frozen -= dt;
     if (f.clone) {
       f.life -= dt;
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
@@ -190,10 +266,11 @@ export function step(m, dt) {
     }
     const air = f.y > 0.05 || f.vy > 0;
     if (air) { ax = 0; az = 0; }
+    if (f.frozen > 0 && !air) { ax = az = 0; f.vx *= 0.8; f.vz *= 0.8; }
     const damp = Math.exp(-(air || f.dash > 0 ? 0.25 : 1.1) * dt);
     f.vx = (f.vx + ax * dt) * damp; f.vz = (f.vz + az * dt) * damp;
     const sp = len(f.vx, f.vz);
-    if (sp > 22) { f.vx *= 22 / sp; f.vz *= 22 / sp; }
+    if (sp > 28) { f.vx *= 28 / sp; f.vz *= 28 / sp; }
     if (air) {
       f.vy -= 24 * dt; f.y += f.vy * dt;
       if (f.y <= 0) {
@@ -213,6 +290,7 @@ export function step(m, dt) {
       f[p] = Math.sign(f[p]) * lim; f[v] *= -0.92;
     }
   }
+  stepSpecials(m, dt);
   const live = m.fighters.filter(f => f.alive);
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++) collide(m, live[i], live[j]);

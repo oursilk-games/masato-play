@@ -45,6 +45,7 @@ function newMatch() {
   match = S.createMatch(S.ORDER[pick], round);
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
+  world.setShots([]); $('cutin').classList.remove('go');
   world.hashi.visible = world.danger.visible = false;
 }
 
@@ -74,6 +75,15 @@ function accel() {
 function special() {
   if (phase === 'fight') S.useSpecial(match, match.fighters[0]);
 }
+function flash() { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+function cutIn(kind, mine) {
+  const c = $('cutin');
+  c.querySelector('b').textContent = kind.special;
+  c.querySelector('small').textContent = kind.name;
+  c.style.setProperty('--c', kind.color);
+  c.classList.remove('go', 'mine'); void c.offsetWidth;
+  c.classList.add('go'); c.classList.toggle('mine', mine);
+}
 function updateCount() {
   $('count').innerHTML = `<small>残り</small>${match.fighters.filter(f => f.alive && !f.clone).length}`;
   $('round').textContent = round === 1 ? '第一番' : `${round - 1}連勝中`;
@@ -91,9 +101,28 @@ function handle(e) {
     if (e.a.isPlayer || e.b.isPlayer || big) world.shake(Math.min(0.8, 0.12 + e.power * 0.05));
     if (big && popT <= 0) { tally.big++; freeze = 0.08; excited = 0.8; pop(e.power > 9 ? '超激突' : '大激突'); }
   } else if (e.type === 'special') {
+    const k = S.KINDS[e.f.kind], mine = e.f.isPlayer;
     A.special();
-    pop(S.KINDS[e.f.kind].special);
-    world.burst(e.f.x, 0.6, e.f.z, 60, 5, e.f.kind === 'kamaboko' ? '#ff7aa8' : '#ffd166');
+    cutIn(k, mine);
+    world.burst(e.x, 0.6, e.z, mine ? 90 : 40, 9, k.color);
+    world.fx('pillar', e.x, e.z, k.color, mine ? 1.4 : 0.9);
+    world.fx('ring', e.x, e.z, k.color, mine ? 1.8 : 1.2);
+    world.fx('ring', e.x, e.z, '#ffffff', mine ? 1.1 : 0.7);
+    world.shake(mine ? 0.9 : 0.4); excited = 1.5;
+    if (mine) { freeze = 0.3; slow = 0.55; focus = { x: e.x, z: e.z }; flash(); A.taiko(1); }
+  } else if (e.type === 'boom') {
+    world.burst(e.x, 0.5, e.z, 140, 10, '#ff8a2a');
+    world.fx('ball', e.x, e.z, '#ff7a1c', 1.3);
+    world.fx('ring', e.x, e.z, '#ffd166', 1.4);
+    world.shake(0.8); A.boom(); freeze = 0.07; excited = 1;
+    if (popT <= 0) pop('爆発！');
+  } else if (e.type === 'strike') {
+    A.whoosh(); world.fx('ring', e.x, e.z, '#ff3b2f', 0.9); world.burst(e.x, 0.4, e.z, 40, 6, '#ff6a3a');
+  } else if (e.type === 'wave') {
+    A.boom(); world.fx('ball', e.x, e.z, '#3fe0a0', 2); world.fx('ring', e.x, e.z, '#b8ffe0', 2.2);
+    world.burst(e.x, 0.5, e.z, 180, 11, '#7dffc4'); world.shake(0.9); freeze = 0.1;
+  } else if (e.type === 'pip') {
+    A.hop(); world.burst(e.x, 0.4, e.z, 14, 3, '#fff27a');
   } else if (e.type === 'warn') {
     A.warn(); caption('箸が、来る。<br><small>連打で逃げろ</small>', 1.6);
   } else if (e.type === 'miss') {
@@ -190,7 +219,13 @@ function pose(dt) {
       u.ring.material.opacity = phase === 'fight' ? Math.min(1, 0.7 + f.boost / 80) : 0.15;
       u.ring.rotation.z -= rate * dt * 0.8;
       u.ring.scale.setScalar(S.KINDS[f.kind].r / 0.66);
-      u.shield.visible = f.guard > 0;
+      u.shield.visible = f.guard > 0 || f.frozen > 0 || f.vortex > 0;
+      if (u.shield.visible) u.shield.material.color.set(f.frozen > 0 ? '#ffd21f' : f.vortex > 0 ? '#2fe39a' : '#ff6f9a');
+      if (phase === 'fight' && f.combo > 0) world.burst(f.x, 0.4, f.z, 3, 2, '#ff3b2f');
+      if (phase === 'fight' && f.vortex > 0) {
+        const a = time * 16;
+        for (const s of [0, 2.1, 4.2]) world.burst(f.x + Math.cos(a + s) * 2, 0.3, f.z + Math.sin(a + s) * 2, 2, 0.6, '#3fe0a0');
+      }
       if (phase === 'fight' && f.dash > 0) world.burst(f.x, 0.4, f.z, 3, 1.5, '#ff7a30');
     } else if (u.toppled) {
       u.tilt.rotation.x += (1.45 - u.tilt.rotation.x) * Math.min(1, dt * 5);
@@ -246,6 +281,7 @@ function tick(dt, draw = true) {
     if (match.time > 5) $('hint').hidden = true;
     if (g) S.step(match, g);
     syncMeshes();
+    world.setShots(match.shots);
     for (const e of match.events.splice(0)) {
       if (e.type === 'ringout' || e.type === 'grab' || e.type === 'stop') e.f.lost = e.type;
       handle(e);

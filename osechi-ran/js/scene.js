@@ -220,6 +220,66 @@ const models = {
     mesh(geo, [rim, cut, cut], 0, 0.42, 0, g);
     return g;
   },
+  gomame() {
+    const g = new THREE.Group();
+    const skin = lacquer('#6b3310', { roughness: 0.22, envMapIntensity: 1.2 }), eye = mat('#f1d9a0');
+    for (let i = 0; i < 6; i++) {
+      const fish = new THREE.Group(), a = i / 6 * Math.PI * 2;
+      const curve = new THREE.CatmullRomCurve3([V(-0.5, 0, 0.1), V(-0.15, 0.05, -0.05), V(0.2, 0.02, 0.05), V(0.45, 0, -0.08)]);
+      mesh(new THREE.TubeGeometry(curve, 20, 0.11, 10), skin, 0, 0, 0, fish);
+      mesh(new THREE.SphereGeometry(0.135, 14, 10), skin, -0.5, 0, 0.1, fish);
+      mesh(new THREE.ConeGeometry(0.14, 0.26, 4), skin, 0.55, 0, -0.1, fish).rotation.z = Math.PI / 2;
+      fish.position.set(Math.cos(a) * 0.16, 0.2 + i * 0.09, Math.sin(a) * 0.16); fish.rotation.y = a * 1.7;
+      g.add(fish);
+    }
+    for (let i = 0; i < 24; i++)
+      mesh(new THREE.SphereGeometry(0.028, 6, 5), eye, (rnd() - 0.5) * 0.7, 0.5 + rnd() * 0.32, (rnd() - 0.5) * 0.7, g, false);
+    return g;
+  },
+  kinton() {
+    const g = new THREE.Group();
+    const geo = new THREE.SphereGeometry(0.68, 48, 32), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const k = 1 + Math.sin(x * 11) * Math.sin(y * 9 + 1) * Math.sin(z * 10 + 2) * 0.14;
+      p.setXYZ(i, x * k, Math.max(-0.2, y * k * 0.72), z * k);
+    }
+    geo.computeVertexNormals();
+    mesh(geo, lacquer('#f2a900', { roughness: 0.32 }), 0, 0.22, 0, g);
+    const chestnut = lacquer('#ffd04a', { roughness: 0.2, emissive: '#3a2400' });
+    mesh(new THREE.SphereGeometry(0.3, 24, 18), chestnut, 0.05, 0.72, 0, g).scale.set(1.1, 0.85, 1);
+    mesh(new THREE.ConeGeometry(0.14, 0.2, 20), chestnut, 0.05, 0.98, 0, g);
+    return g;
+  },
+  kazunoko() {
+    const g = new THREE.Group();
+    const grain = canvasTex(256, 256, (c, w) => {
+      c.fillStyle = '#f0b92c'; c.fillRect(0, 0, w, w);
+      for (let i = 0; i < 1100; i++) {
+        c.fillStyle = `rgba(${rnd() < 0.5 ? '255,238,150' : '176,112,8'},.75)`;
+        c.beginPath(); c.arc(rnd() * w, rnd() * w, 2 + rnd() * 3, 0, 7); c.fill();
+      }
+    });
+    const m = lacquer('#ffffff', { map: grain, roughness: 0.25 });
+    for (const [x, y, a] of [[-0.18, 0.3, 0.45], [0.2, 0.42, -0.35]]) {
+      const b = mesh(new THREE.SphereGeometry(0.4, 32, 20), m, x, y, 0, g);
+      b.scale.set(0.72, 0.6, 1.75); b.rotation.y = a;
+    }
+    mesh(new THREE.BoxGeometry(0.5, 0.03, 0.32), mat('#d9b98a'), 0, 0.68, 0.05, g).rotation.y = 0.6;
+    return g;
+  },
+  konbu() {
+    const g = new THREE.Group();
+    const weed = lacquer('#0f3a26', { roughness: 0.3 }), tie = mat('#e3c488', { roughness: 0.6 });
+    const roll = new THREE.Group(); roll.position.y = 0.45; roll.rotation.z = Math.PI / 2; g.add(roll);
+    mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.1, 40), weed, 0, 0, 0, roll);
+    for (const s of [-1, 1])
+      for (const r of [0.12, 0.24, 0.34])
+        mesh(new THREE.TorusGeometry(r, 0.025, 8, 32), mat('#2f7a52'), 0, s * 0.56, 0, roll, false).rotation.x = Math.PI / 2;
+    mesh(new THREE.TorusGeometry(0.42, 0.07, 10, 40), tie, 0, 0, 0, roll).rotation.x = Math.PI / 2;
+    mesh(new THREE.TorusKnotGeometry(0.09, 0.035, 48, 8), tie, 0, 0.9, 0, g);
+    return g;
+  },
 };
 
 export function makeFighter(kind, isPlayer) {
@@ -368,6 +428,28 @@ export function createScene(canvas) {
     }
   };
 
+  // shock rings, fireballs and pillars of light
+  const effects = [];
+  const glowMat = (color, extra) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, ...extra });
+  const ringGeo = new THREE.RingGeometry(0.82, 1, 64), ballGeo = new THREE.SphereGeometry(1, 24, 16), pillarGeo = new THREE.CylinderGeometry(1, 1.4, 1, 32, 1, true);
+  const addFx = (geo, color, x, y, z, life, grow, flat) => {
+    const o = new THREE.Mesh(geo, glowMat(color));
+    o.position.set(x, y, z);
+    if (flat) o.rotation.x = -Math.PI / 2;
+    scene.add(o); effects.push({ o, t: 0, life, grow, peak: geo === pillarGeo ? 0.22 : geo === ballGeo ? 0.6 : 0.55 });
+  };
+  const fx = (kind, x, z, color, size = 1) => {
+    if (kind === 'ring') addFx(ringGeo, color, x, 0.12, z, 0.55, t => [size * (0.3 + t * 2.6), size * (0.3 + t * 2.6), 1], true);
+    else if (kind === 'ball') addFx(ballGeo, color, x, 0.5, z, 0.4, t => { const r = size * (0.2 + Math.sqrt(t)); return [r, r, r]; });
+    else addFx(pillarGeo, color, x, 3, z, 0.7, t => [size * 0.35 * (1 - t * 0.7), 6, size * 0.35 * (1 - t * 0.7)]);
+  };
+  // thrown roe
+  const pipMat = new THREE.MeshBasicMaterial({ color: '#ffe680' }), pipGeo = new THREE.SphereGeometry(0.14, 10, 8), pips = [];
+  const setShots = shots => {
+    while (pips.length < shots.length) { const o = new THREE.Mesh(pipGeo, pipMat); scene.add(o); pips.push(o); }
+    pips.forEach((o, i) => { o.visible = i < shots.length; if (o.visible) o.position.set(shots[i].x, 0.45, shots[i].z); });
+  };
+
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 140);
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -409,6 +491,14 @@ export function createScene(canvas) {
       u.pupils.forEach(e => e.scale.setScalar(view.excited ? 0.65 : 1));
       u.mouth.scale.set(view.excited ? 1.25 : 1, view.excited ? 1.4 : 0.6, 1);
     }
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const e = effects[i];
+      e.t += dt;
+      const t = e.t / e.life;
+      if (t >= 1) { scene.remove(e.o); e.o.material.dispose(); effects.splice(i, 1); continue; }
+      e.o.scale.set(...e.grow(t));
+      e.o.material.opacity = (1 - t) * e.peak;
+    }
     for (let i = 0; i < N; i++) {
       const s = sv[i];
       if (s.life <= 0) { scol.set([0, 0, 0], i * 3); continue; }
@@ -428,5 +518,5 @@ export function createScene(canvas) {
     return ray.ray.intersectPlane(ground, V());
   };
 
-  return { scene, resize, update, burst, pick, hashi, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { fx, setShots, scene, resize, update, burst, pick, hashi, danger, arrow, shake: s => { shake = Math.max(shake, s); } };
 }
