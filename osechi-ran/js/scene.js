@@ -771,8 +771,8 @@ export function createScene(canvas) {
     }
     for (const [x, z] of [[-0.72, -0.38], [-0.6, -0.5], [-0.8, -0.2]]) mesh(new THREE.SphereGeometry(0.09, 16, 12), berry, x, 0.14, z, served);
     for (const s of [0, 0.17]) { const c = mesh(new THREE.CylinderGeometry(0.045, 0.02, 2.9, 10), lacquer('#8c150c'), 0.05, -0.1, 1.72 + s, served); c.rotation.z = Math.PI / 2; }
-    const warm = new THREE.PointLight('#ffd9a8', 26, 12, 1.6); warm.position.set(1.6, 2.6, 2); served.add(warm);
-    const back = new THREE.PointLight('#ff8a4a', 14, 10, 1.6); back.position.set(-2, 1.4, -2); served.add(back);
+    const warm = new THREE.PointLight('#ffd9a8', 15, 12, 1.6); warm.position.set(1.6, 2.6, 2); served.add(warm);
+    const back = new THREE.PointLight('#ff8a4a', 10, 10, 1.6); back.position.set(-2, 1.4, -2); served.add(back);
     for (let i = 0; i < 7; i++) {
       const p = mesh(new THREE.SphereGeometry(0.3, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }), 0, 1, 0, served, false);
       steam.push(p);
@@ -783,7 +783,6 @@ export function createScene(canvas) {
   let shake = 0;
   function update(dt, time, view) {
     if (served) {  // close-up of the dish on its plate
-      served.rotation.y = Math.sin(time * 0.5) * 0.5;
       steam.forEach((p, i) => { const k = (time * 0.35 + i / steam.length) % 1; p.position.set(Math.sin(i * 2.4 + time) * 0.3, 0.7 + k * 0.8, Math.cos(i * 1.7) * 0.25); p.scale.set(0.16 + k * 0.2, 0.3 + k * 0.4, 0.16 + k * 0.2); p.material.opacity = Math.sin(k * Math.PI) * 0.045; });
     }
     // camera: slow orbit on the title; in a match it follows your dish from behind

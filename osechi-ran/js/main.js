@@ -23,6 +23,7 @@ const world = createScene(canvas);
 function feastPicture() {
   try { const img = $('feast-img'); if (!img.getAttribute('src')) img.src = renderFeast(); return true; } catch { return false; }
 }
+if (location.hostname.endsWith('.netlify.app')) document.body.classList.add('badge');
 const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
 document.body.classList.toggle('pc', isPC);
 // online state: the net module, my room and what came in from the host

@@ -159,6 +159,8 @@
   @keyframes breathe { to { transform: scale(1.04); filter: brightness(1.1); } }
   #title:not(.choosing) h1 { opacity: 0; }  /* the key art carries the title */
   #title.choosing #cover { display: none; }
+  /* Netlify's free plan lays its badge over the bottom right corner: keep the buttons above it */
+  body.badge #stage { height: calc(100% - 58px); }
   #error { padding: 40px 24px; line-height: 2; }
   #keys { position: fixed; z-index: 2; left: 8px; bottom: 76px; padding: 10px 12px; font-size: 13px; line-height: 2; background: rgba(12,5,2,.82); border: 1px solid rgba(226,184,102,.6); pointer-events: none; }
   #keys b { display: block; color: #e2b866; letter-spacing: .2em; text-align: center; }
