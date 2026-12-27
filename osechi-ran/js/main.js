@@ -242,7 +242,7 @@ $('best').onclick = () => { A.unlock(); $('ladder-list').innerHTML = R.ladder(R.
 $('ladder').onclick = () => { $('ladder').hidden = true; };
 // Browsers only allow sound after a tap: any first tap starts the menu music.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { A.unlock(); $('soundhint').hidden = true; });
-A.loadTheme();
+A.loadMusic();
 $('begin').onclick = () => { A.unlock(); A.taiko(); choosing = true; toTitle(); };
 $('to-top').onclick = () => { choosing = false; toTitle(); };
 $('prev').onclick = () => turn(-1);

@@ -1,4 +1,4 @@
-// Effects and battle music are synthesised here; the menu music is title.mp3.
+// Effects are synthesised here; the music is title.mp3 and battle.mp3.
 let ctx, out, noise, timer, beat = 0, muted = false;
 
 export function unlock() {
@@ -14,24 +14,6 @@ export function unlock() {
   } catch { ctx = null; }
 }
 export function toggle() { muted = !muted; if (muted) bgm(false); mix(); return muted; }
-
-// Menu music. The whole file is decoded before it plays, so it cannot stall or gap when it loops.
-let menu = false, fader;
-function mix() { if (fader) fader.gain.value = menu && !muted ? 0.8 : 0; }
-export function theme(on) { menu = on; mix(); }
-export const locked = () => !ctx || ctx.state !== 'running';
-export async function loadTheme() {
-  unlock();
-  if (!ctx) return;
-  try {
-    const res = await fetch('title.mp3');
-    if (!res.ok) return;
-    const src = ctx.createBufferSource();
-    src.buffer = await ctx.decodeAudioData(await res.arrayBuffer()); src.loop = true;
-    fader = ctx.createGain(); mix();
-    src.connect(fader); fader.connect(ctx.destination); src.start();
-  } catch { /* no music is fine */ }
-}
 
 function env(gain, t, dur) {
   const g = ctx.createGain();
@@ -65,15 +47,30 @@ export const out_ = () => { tone(700, 0.7, 0.25, 'sine', 120); taiko(1); };
 export const win = () => [294, 392, 440, 587, 784].forEach((f, i) => koto(f, 0.22, i * 0.13));
 export const lose = () => [440, 415, 311, 294].forEach((f, i) => koto(f, 0.2, i * 0.28));
 
-// battle loop in the in-scale: drum under a restless koto
-const SCALE = [294, 311, 392, 440, 466, 587];
+// Music. Each file is decoded whole before it plays, so it cannot stall or gap when it loops.
+let menu = false, fader, fight = null, battle = null;
+function mix() { if (fader) fader.gain.value = menu && !muted ? 0.8 : 0; }
+export function theme(on) { menu = on; mix(); }
+export const locked = () => !ctx || ctx.state !== 'running';
+function loop(buffer, gain) {
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buffer; src.loop = true; g.gain.value = gain;
+  src.connect(g); g.connect(ctx.destination); src.start();
+  return { src, g };
+}
+const load = async file => {
+  const res = await fetch(file);
+  if (!res.ok) throw new Error(file);
+  return ctx.decodeAudioData(await res.arrayBuffer());
+};
+export async function loadMusic() {
+  unlock();
+  if (!ctx) return;
+  try { fader = loop(await load('title.mp3'), 0).g; mix(); } catch { /* no music is fine */ }
+  try { battle = await load('battle.mp3'); } catch { /* no music is fine */ }
+}
+// the battle track starts from the top of each fight
 export function bgm(on) {
-  clearInterval(timer); timer = null;
-  if (!on || muted) return;
-  timer = setInterval(() => {
-    if (beat % 8 === 0 || beat % 8 === 3) taiko(0.45);
-    if (beat % 2 === 0) hiss(6000, 2, 0.04, 0.08);
-    if ([0, 3, 4, 6].includes(beat % 8)) koto(SCALE[(beat * 5 + (beat >> 3)) % SCALE.length] / (beat % 8 === 0 ? 2 : 1), 0.09);
-    beat++;
-  }, 190);
+  fight?.src.stop(); fight = null;
+  if (on && !muted && battle) fight = loop(battle, 0.55);
 }
