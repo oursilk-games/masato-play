@@ -1,4 +1,4 @@
-// All sound is synthesised here, so there are no audio files to license.
+// Effects and battle music are synthesised here; the menu music is title.mp3.
 let ctx, out, noise, timer, beat = 0, muted = false;
 
 export function unlock() {
@@ -13,7 +13,25 @@ export function unlock() {
     ctx.resume();
   } catch { ctx = null; }
 }
-export function toggle() { muted = !muted; if (muted) bgm(false); return muted; }
+export function toggle() { muted = !muted; if (muted) bgm(false); mix(); return muted; }
+
+// Menu music. The whole file is decoded before it plays, so it cannot stall or gap when it loops.
+let menu = false, fader;
+function mix() { if (fader) fader.gain.value = menu && !muted ? 0.8 : 0; }
+export function theme(on) { menu = on; mix(); }
+export const locked = () => !ctx || ctx.state !== 'running';
+export async function loadTheme() {
+  unlock();
+  if (!ctx) return;
+  try {
+    const res = await fetch('title.mp3');
+    if (!res.ok) return;
+    const src = ctx.createBufferSource();
+    src.buffer = await ctx.decodeAudioData(await res.arrayBuffer()); src.loop = true;
+    fader = ctx.createGain(); mix();
+    src.connect(fader); fader.connect(ctx.destination); src.start();
+  } catch { /* no music is fine */ }
+}
 
 function env(gain, t, dur) {
   const g = ctx.createGain();
