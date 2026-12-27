@@ -6,14 +6,14 @@ export const FADE_EVERY = 0.3;   // no tap for this long: boost drops 1%
 export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
-  ebi:       { name: '海老',     special: '腰曲がり大突進', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.37, seek: 3.2 },
-  kuromame:  { name: '黒豆',     special: 'まめ爆弾',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.01, seek: 2.6 },
-  kamaboko:  { name: '蒲鉾',     special: 'ぷるん大波',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.45, seek: 2.4 },
-  datemaki:  { name: '伊達巻',   special: '大回転旋風',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.94, seek: 2.3 },
-  gomame:    { name: 'ごまめ',   special: '田作り三連撃',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.06, seek: 3.0 },
-  kinton:    { name: '栗きんとん', special: '黄金の栗落とし', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.32, seek: 2.4 },
-  kazunoko:  { name: '数の子',   special: '子だくさん花火', color: '#fff27a', desc: '黄金の粒を三連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.85, seek: 2.7 },
-  konbu:     { name: '昆布巻き', special: 'よろこぶ大渦',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.24, seek: 2.6 },
+  ebi:       { name: '海老',     special: '紅蓮腰曲突貫', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.37, seek: 3.2 },
+  kuromame:  { name: '黒豆',     special: '黒曜爆裂陣',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.01, seek: 2.6 },
+  kamaboko:  { name: '蒲鉾',     special: '紅白大津波',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.45, seek: 2.4 },
+  datemaki:  { name: '伊達巻',   special: '黄龍大旋風',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.94, seek: 2.3 },
+  gomame:    { name: 'ごまめ',   special: '流星三連牙',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.06, seek: 3.0 },
+  kinton:    { name: '栗きんとん', special: '黄金隕石落', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.32, seek: 2.4 },
+  kazunoko:  { name: '数の子',   special: '万子繚乱', color: '#fff27a', desc: '黄金の粒を三連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.85, seek: 2.7 },
+  konbu:     { name: '昆布巻き', special: '翠嵐大渦葬',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.24, seek: 2.6 },
 };
 export const ORDER = Object.keys(KINDS);
 
