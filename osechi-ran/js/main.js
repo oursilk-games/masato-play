@@ -3,6 +3,7 @@ import { createScene, makeFighter } from './scene.js';
 import * as S from './sim.js';
 import * as A from './audio.js';
 import * as R from './rank.js';
+import { renderFeast } from './feast.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage'), canvas = $('view');
@@ -18,8 +19,10 @@ try {
 
 const world = createScene(canvas);
 // mouse and keyboard machines get the key list on screen
-const feastImg = $('feast-img');
-feastImg.src = 'ise.jpg';  // fetched early so it is ready when the lobster falls
+// draws the picture of the feast (once), ready for the result screen
+function feastPicture() {
+  try { const img = $('feast-img'); if (!img.getAttribute('src')) img.src = renderFeast(); return true; } catch { return false; }
+}
 const isPC = matchMedia('(hover: hover) and (pointer: fine)').matches;
 document.body.classList.toggle('pc', isPC);
 // online state: the net module, my room and what came in from the host
@@ -171,6 +174,7 @@ function handle(e) {
   } else if (e.type === 'boss-fight') {
     caption('<b>全員で倒せ！</b>ぶつかる・連打・必殺技で削れ', 2.6); A.taiko(1); pop('協力戦');
   } else if (e.type === 'boss-down') {
+    setTimeout(feastPicture, 400);
     A.boom(); A.win(); freeze = 0.25; slow = 1; focus = { x: e.x, z: e.z }; world.shake(1.8); flash(); pop('討伐成功！');
     caption('<b>伊勢海老、討伐！</b>全員の勝ち。', 2.6);
     for (const [c, n] of [['#ffd21f', 150], ['#ff4a2a', 90], ['#ffffff', 90]]) world.burst(e.x, 1, e.z, n, 13, c);
@@ -244,13 +248,14 @@ function showResult() {
   }
   match.won = won;
   // a loser's dish is served up, close and appetising
-  // a won raid ends on the photo of the feast (the 3D platter stands in if the photo is missing)
-  const photo = beaten && feastImg.naturalWidth > 0;
+  // a won raid ends on a close-up of the feast
+  const photo = beaten && feastPicture();
   $('feast').hidden = !photo;
-  if (photo) { feastImg.style.animation = 'none'; void feastImg.offsetWidth; feastImg.style.animation = ''; }
+  const img = $('feast-img');
+  if (photo) { img.style.animation = 'none'; void img.offsetWidth; img.style.animation = ''; }
   $('result').classList.toggle('photo', photo);
-  $('result').classList.toggle('served', !won || (beaten && !photo));
-  world.plate(photo ? null : beaten ? 'ise' : won ? null : me().kind);
+  $('result').classList.toggle('served', !won);
+  world.plate(won ? null : me().kind);
   if (!won && match.online) $('story').textContent = `${mine}は、お皿へ。`;
   $('alarm').hidden = $('raid').hidden = true;
   // friends' rooms don't move the rank, or two friends could trade wins up the ladder
@@ -648,7 +653,7 @@ function tick(dt, draw = true) {
   if (draw) {
     const p = me();
     world.update(dt, time, {
-      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && (!match.won || match.boss.beaten) && $('feast').hidden, focus, excited: excited > 0 || phase === 'title',
+      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
       watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }
