@@ -136,6 +136,12 @@ function handle(e) {
     A.boom(); freeze = 0.06; world.shake(0.7); pop('命中！');
     world.burst(e.x, 0.5, e.z, 60, 8, '#ffe95a');
     world.fx('ball', e.x, e.z, '#ffd21f', 0.9); world.fx('ring', e.x, e.z, '#fff27a', 1.1);
+  } else if (e.type === 'bolt') {
+    A.boom(); freeze = 0.08; world.shake(1); pop('落雷！'); flash();
+    world.fx('pillar', e.x, e.z, '#bfefff', 2); world.fx('pillar', e.x, e.z, '#ffffff', 0.7);
+    world.fx('ring', e.x, e.z, '#6fd8ff', 1.3); world.burst(e.x, 0.3, e.z, 70, 9, '#9fe6ff');
+  } else if (e.type === 'blink') {
+    A.whoosh(); world.fx('ring', e.x, e.z, '#ff9a8a', 0.8); world.burst(e.x, 0.5, e.z, 30, 4, '#ffffff');
   } else if (e.type === 'volley') {
     A.whoosh(); A.taiko(0.6); world.fx('ring', e.x, e.z, '#fff27a', 1.6); world.burst(e.x, 0.5, e.z, 40, 7, '#fff27a');
   } else if (e.type === 'warn') {
@@ -229,7 +235,7 @@ function pose(dt) {
       u.tilt.scale.set(1 + squash, 1 - squash, 1 + squash);
       obj.position.set(f.x, f.y, f.z);
       u.ring.position.y = 0.06 - f.y / obj.scale.y;  // the spin mark stays on the floor
-      const size = (f.clone ? 0.68 : 1) * (f.big > 0 ? 1.3 : 1);
+      const size = (f.clone ? 0.68 : 1) * (f.giant > 0 ? 1.65 : f.big > 0 ? 1.3 : 1);
       obj.scale.setScalar(obj.scale.x + (size - obj.scale.x) * Math.min(1, dt * 10));
       u.ring.material.opacity = phase === 'fight' ? Math.min(1, 0.7 + f.boost / 80) : 0.15;
       u.ring.rotation.z -= rate * dt * 0.8;
@@ -297,6 +303,7 @@ function tick(dt, draw = true) {
     if (g) S.step(match, g);
     syncMeshes();
     world.setShots(match.shots);
+    for (const b of match.bolts) if (Math.random() < 0.6) world.burst(b.x, 0.15, b.z, 2, 2.5, '#6fd8ff');
     for (const e of match.events.splice(0)) {
       if (e.type === 'ringout' || e.type === 'grab' || e.type === 'stop') e.f.lost = e.type;
       handle(e);

@@ -280,6 +280,56 @@ const models = {
     mesh(new THREE.TorusKnotGeometry(0.09, 0.035, 48, 8), tie, 0, 0.9, 0, g);
     return g;
   },
+  tai() {
+    const g = new THREE.Group();
+    const skin = lacquer('#e0443a', { roughness: 0.3 }), pale = lacquer('#ffd9c4', { roughness: 0.35 });
+    const fish = new THREE.Group(); fish.position.y = 0.55; fish.rotation.z = 0.12; g.add(fish);
+    mesh(new THREE.SphereGeometry(0.55, 32, 20), skin, 0, 0, 0, fish).scale.set(1.2, 0.78, 0.45);
+    mesh(new THREE.SphereGeometry(0.5, 32, 20), pale, -0.03, -0.14, 0, fish).scale.set(1.18, 0.55, 0.47);
+    const tail = mesh(new THREE.ConeGeometry(0.36, 0.5, 4), skin, 0.82, 0.05, 0, fish);
+    tail.rotation.z = Math.PI / 2; tail.scale.z = 0.25;
+    mesh(new THREE.ConeGeometry(0.34, 0.35, 4), skin, 0.05, 0.48, 0, fish).scale.z = 0.2;
+    for (let i = 0; i < 3; i++) mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 20, Math.PI), pale, -0.1 + i * 0.2, 0.05, 0.25, fish, false).rotation.z = -Math.PI / 2;
+    return g;
+  },
+  renkon() {
+    const g = new THREE.Group();
+    const shape = new THREE.Shape(); shape.absarc(0, 0, 0.66, 0, Math.PI * 2);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2, h = new THREE.Path();
+      h.absarc(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0.13, 0, Math.PI * 2, true); shape.holes.push(h);
+    }
+    const c = new THREE.Path(); c.absarc(0, 0, 0.09, 0, Math.PI * 2, true); shape.holes.push(c);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.34, bevelSize: 0.035, bevelThickness: 0.035, curveSegments: 24 });
+    const m = lacquer('#e8d2a8', { roughness: 0.4 });
+    mesh(geo, m, 0, 0.55, 0, g).rotation.x = Math.PI / 2;
+    mesh(geo, m, 0.08, 0.86, 0.05, g).rotation.set(Math.PI / 2 + 0.18, 0.1, 0.6);
+    return g;
+  },
+  yatsu() {
+    const g = new THREE.Group();
+    const skin = lacquer('#c99a68', { roughness: 0.5, clearcoat: 0.4 }), band = mat('#8a5a34');
+    const bulb = (x, y, z, r) => {
+      mesh(new THREE.SphereGeometry(r, 24, 18), skin, x, y, z, g).scale.y = 0.88;
+      for (const h of [-0.3, 0.25]) mesh(new THREE.TorusGeometry(r * Math.sqrt(1 - h * h), 0.012, 6, 32), band, x, y + h * r * 0.88, z, g, false).rotation.x = Math.PI / 2;
+    };
+    bulb(0, 0.42, 0, 0.5);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; bulb(Math.cos(a) * 0.36, 0.36, Math.sin(a) * 0.36, 0.28); }
+    bulb(0, 0.85, 0, 0.24);
+    return g;
+  },
+  namasu() {
+    const g = new THREE.Group();
+    const white = lacquer('#f4efe4', { roughness: 0.3 }), red = lacquer('#f0621e', { roughness: 0.3 });
+    for (let i = 0; i < 34; i++) {
+      const a = rnd() * Math.PI * 2, y = 0.1 + i / 34 * 0.65, r = (1 - y) * 0.45;
+      const s = mesh(new THREE.BoxGeometry(0.75 - y * 0.35, 0.06, 0.07), i % 4 === 0 ? red : white, Math.cos(a) * r * 0.5, y, Math.sin(a) * r * 0.5, g);
+      s.rotation.set((rnd() - 0.5) * 0.5, rnd() * Math.PI, (rnd() - 0.5) * 0.5);
+    }
+    mesh(new THREE.SphereGeometry(0.1, 12, 10), lacquer('#ffd23a'), 0, 0.85, 0, g);
+    for (const c of g.children) { c.position.multiplyScalar(1.3); c.scale.multiplyScalar(1.3); }
+    return g;
+  },
 };
 
 export function makeFighter(kind, isPlayer) {
@@ -452,7 +502,7 @@ export function createScene(canvas) {
   const pipMat = new THREE.MeshBasicMaterial({ color: '#ffe680' }), pipGeo = new THREE.SphereGeometry(0.22, 10, 8), pips = [];
   const setShots = shots => {
     while (pips.length < shots.length) { const o = new THREE.Mesh(pipGeo, pipMat); scene.add(o); pips.push(o); }
-    pips.forEach((o, i) => { o.visible = i < shots.length; if (o.visible) o.position.set(shots[i].x, 0.45, shots[i].z); });
+    pips.forEach((o, i) => { o.visible = i < shots.length; if (o.visible) { o.position.set(shots[i].x, 0.45, shots[i].z); o.scale.setScalar(shots[i].size || 1); } });
   };
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 140);

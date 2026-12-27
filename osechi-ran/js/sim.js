@@ -6,14 +6,18 @@ export const FADE_EVERY = 0.3;   // no tap for this long: boost drops 1%
 export const SUDDEN_DEATH = 32;   // seconds
 
 export const KINDS = {
-  ebi:       { name: '海老',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.37, seek: 3.2 },
-  kuromame:  { name: '黒豆',     special: 'まめまめの爆撃', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.01, seek: 2.6 },
-  kamaboko:  { name: '蒲鉾',     special: '魔よけの波動', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.45, seek: 2.4 },
-  datemaki:  { name: '伊達巻',   special: '知恵巻きの旋風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 1.94, seek: 2.3 },
-  gomame:    { name: 'ごまめ',   special: '豊作の連撃', luck: '五穀豊穣',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.06, seek: 3.0 },
-  kinton:    { name: '栗きんとん', special: '黄金の隕石', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.32, seek: 2.4 },
-  kazunoko:  { name: '数の子',   special: '子だくさんの乱舞', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を三連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.85, seek: 2.7 },
-  konbu:     { name: '昆布巻き', special: 'よろこびの渦潮', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.24, seek: 2.6 },
+  ebi:       { name: '海老',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.43, seek: 3.2 },
+  kuromame:  { name: '黒豆',     special: 'まめまめの爆撃', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.19, seek: 2.6 },
+  kamaboko:  { name: '蒲鉾',     special: '魔よけの波動', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す',       r: 0.70, mass: 1.60, seek: 2.4 },
+  datemaki:  { name: '伊達巻',   special: '知恵巻きの旋風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 2.19, seek: 2.3 },
+  gomame:    { name: 'ごまめ',   special: '豊作の連撃', luck: '五穀豊穣',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.10, seek: 3.0 },
+  kinton:    { name: '栗きんとん', special: '黄金の隕石', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.37, seek: 2.4 },
+  kazunoko:  { name: '数の子',   special: '子だくさんの乱舞', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を三連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.86, seek: 2.7 },
+  konbu:     { name: '昆布巻き', special: 'よろこびの渦潮', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.41, seek: 2.6 },
+  tai:       { name: '鯛',       special: 'おめでたの祝砲', luck: 'めでたさ',   color: '#ff5468', desc: '特大の祝い玉で相手を撃ち抜く',     r: 0.72, mass: 1.91, seek: 2.5 },
+  renkon:    { name: 'れんこん', special: '見通しの落雷',   luck: '先の見通し', color: '#6fd8ff', desc: '相手の頭上に雷を落とす',           r: 0.70, mass: 1.42, seek: 2.6 },
+  yatsu:     { name: '八頭',     special: '八つ頭の出世',   luck: '立身出世',   color: '#d9a06a', desc: '大きくなって、何でも弾き返す',     r: 0.70, mass: 1.53, seek: 2.6 },
+  namasu:    { name: '紅白なます', special: '水引きの早業', luck: '家内安全',   color: '#ff9a8a', desc: '瞬時に回り込んで、外へ突き出す',   r: 0.66, mass: 0.90, seek: 2.9 },
 };
 export const ORDER = Object.keys(KINDS);
 
@@ -27,7 +31,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random) {
     return {
       id: i, kind, isPlayer: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
-      r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0,
+      r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0, giant: 0, blink: 0, blinkWait: 0,
       spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
       dash: 0, guard: 0, big: 0, life: 0, think: rand() * 1.5,
     };
@@ -35,12 +39,12 @@ export function createMatch(playerKind, round = 1, rand = Math.random) {
   return {
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: { state: 'idle', t: 9 + rand() * 4, x: 0, z: 0 },
-    steer: null, shots: [],
+    steer: null, shots: [], bolts: [],
   };
 }
 
 const len = (x, z) => Math.hypot(x, z);
-export const radius = f => f.r * (f.big > 0 ? 1.25 : 1);
+export const radius = f => f.r * (f.giant > 0 ? 1.6 : f.big > 0 ? 1.25 : 1);
 const real = m => m.fighters.filter(f => f.alive && !f.clone);
 
 function nearestEnemy(m, f) {
@@ -82,9 +86,9 @@ function blast(m, x, z, owner, radiusOf, speed) {
     if (!f.alive || f.owner === owner) continue;
     const dx = f.x - x, dz = f.z - z, d = len(dx, dz) || 1;
     if (d > radiusOf + radius(f)) continue;
-    const k = speed / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
+    const k = speed / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
     f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
-    f.dash = 0; f.combo = 0; f.volley = 0; f.slam = false;
+    f.dash = 0; f.combo = 0; f.volley = 0; f.blink = 0; f.slam = false;
   }
 }
 
@@ -122,6 +126,20 @@ export function useSpecial(m, f) {
     if (foe) { f.vx = (foe.x - f.x) / air * 1.1; f.vz = (foe.z - f.z) / air * 1.1; }
   } else if (f.kind === 'kazunoko') {
     f.volley = 3; f.volleyWait = 0; f.guard = 1.4;
+  } else if (f.kind === 'tai') {
+    f.guard = 1;
+    for (const o of m.fighters) {
+      if (!o.alive || o.clone || o.owner === f.owner) continue;
+      const a = Math.atan2(o.z - f.z, o.x - f.x);
+      m.shots.push({ x: f.x, z: f.z, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, owner: f.owner, life: 1.4, power: 32, size: 2.6 });
+    }
+  } else if (f.kind === 'renkon') {
+    f.guard = 1;
+    for (const o of m.fighters) if (o.alive && !o.clone && o.owner !== f.owner) m.bolts.push({ x: o.x, z: o.z, t: 0.6, owner: f.owner, target: o });
+  } else if (f.kind === 'yatsu') {
+    blast(m, f.x, f.z, f.owner, 2.0, 14); f.giant = 4.5;
+  } else if (f.kind === 'namasu') {
+    f.blink = 2; f.blinkWait = 0; f.guard = 1.4;
   } else if (f.kind === 'konbu') {
     f.vortex = 1.3; f.guard = 1.3;
   }
@@ -151,6 +169,20 @@ function stepSpecials(m, dt) {
         m.events.push({ type: 'volley', x: f.x, z: f.z });
       }
     }
+    if (f.blink > 0) {
+      f.blinkWait -= dt;
+      const foe = nearestEnemy(m, f);
+      if (f.blinkWait <= 0 && foe) {
+        f.blink--; f.blinkWait = 0.5;
+        // appear on the inner side of the rival and drive it outward
+        const d = len(foe.x, foe.z), ox = d > 0.1 ? foe.x / d : 1, oz = d > 0.1 ? foe.z / d : 0;
+        const gap = radius(f) + radius(foe) + 0.25;
+        m.events.push({ type: 'blink', x: f.x, z: f.z });
+        f.x = foe.x - ox * gap; f.z = foe.z - oz * gap; f.y = 0; f.vy = 0;
+        f.vx = ox * 17; f.vz = oz * 17; f.dash = 0.3;
+        m.events.push({ type: 'blink', x: f.x, z: f.z });
+      }
+    }
     if (f.vortex > 0) {
       f.vortex -= dt;
       for (const o of m.fighters) {
@@ -164,13 +196,23 @@ function stepSpecials(m, dt) {
       }
     }
   }
+  for (const b of m.bolts) {
+    b.t -= dt;
+    if (b.t > 0.22 && b.target.alive) { b.x = b.target.x; b.z = b.target.z; }   // then it stops: a chance to slip away
+    if (b.t > 0) continue;
+    // struck slightly from the middle, so the victim goes outward
+    const d = len(b.x, b.z) || 1;
+    blast(m, b.x - b.x / d * 0.3, b.z - b.z / d * 0.3, b.owner, 0.7, 30);
+    m.events.push({ type: 'bolt', x: b.x, z: b.z });
+  }
+  m.bolts = m.bolts.filter(b => b.t > 0);
   for (const s of m.shots) {
     s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt;
     if (Math.abs(s.x) > HALF || Math.abs(s.z) > HALF) s.life = 0;
     for (const f of m.fighters) {
       if (s.life <= 0 || !f.alive || f.owner === s.owner || f.y > 0.8) continue;
-      if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22) continue;
-      const k = 24 / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
+      if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22 * (s.size || 1)) continue;
+      const k = (s.power || 24) / Math.sqrt(f.mass) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
       f.vx = s.vx / 9 * k; f.vz = s.vz / 9 * k; f.vy = 6; f.y = Math.max(f.y, 0.06); s.life = 0;
       m.events.push({ type: 'pip', x: s.x, z: s.z });
     }
@@ -208,6 +250,8 @@ function collide(m, a, b) {
     let k = kick * other.mass / (f.mass + other.mass) * (1 + other.boost / 100 * 0.6);
     if (f.big > 0) k *= 0.65;            // too big to be thrown far
     if (other.big > 0) k *= 1.2;
+    if (f.giant > 0) k *= 0.4;
+    if (other.giant > 0) k *= 1.6;
     if (other.guard > 0) k *= 2.0;
     if (other.dash > 0) k *= 2.1;
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
@@ -258,7 +302,7 @@ export function step(m, dt) {
   const sudden = m.time > SUDDEN_DEATH;
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    f.dash -= dt; f.guard -= dt; f.big -= dt;
+    f.dash -= dt; f.guard -= dt; f.big -= dt; f.giant -= dt;
     if (f.clone) {
       f.life -= dt;
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
