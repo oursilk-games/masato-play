@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>おせちバトルロワイヤル</title>
 <link rel="artifact-thumbnail" href="og.jpg">
+<meta name="description" content="おせちの具がコマのように回って重箱でぶつかり合う、無料のブラウザ3Dバトルゲーム。友達や知らない人とのネット対戦もできます。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="おせちバトルロワイヤル">
 <meta property="og:description" content="おせちが重箱で大乱闘。最後の一つになれば勝ち。">
@@ -148,6 +149,9 @@
   #feast img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; animation: feast 7s ease-out both; }
   @keyframes feast { from { transform: scale(1.35); filter: brightness(1.3); } to { transform: scale(1.04); filter: saturate(1.12); } }
   #result.photo { background: rgba(8,3,1,.93); } #result.photo #stats { display: none; } #result.photo #rank .pips { display: none; }
+  #links { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 14px; font-size: 12px; pointer-events: auto; }
+  #links a { color: #f4e8cf; }
+  #title.choosing #links { display: none; }
   #error { padding: 40px 24px; line-height: 2; }
   #keys { position: fixed; z-index: 2; left: 8px; bottom: 76px; padding: 10px 12px; font-size: 13px; line-height: 2; background: rgba(12,5,2,.82); border: 1px solid rgba(226,184,102,.6); pointer-events: none; }
   #keys b { display: block; color: #e2b866; letter-spacing: .2em; text-align: center; }
@@ -178,6 +182,7 @@
     <h1>おせち<br>バトルロワイヤル</h1>
     <button class="red" id="begin">はじめる</button>
     <div class="best" id="best"></div>
+    <nav id="links"><a href="howto.html">遊び方</a><a href="zukan.html">おせち図鑑</a><a href="privacy.html">プライバシー</a><a href="about.html">お問い合わせ</a></nav>
     <div id="choose">
       <div id="picker"><button id="prev" aria-label="前の具">〈</button><div id="name"></div><button id="next" aria-label="次の具">〉</button></div>
       <div id="skill"></div>
