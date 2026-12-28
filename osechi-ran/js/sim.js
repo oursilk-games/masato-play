@@ -3,9 +3,11 @@ export const HALF = 4.5;          // half width of the box
 export const ESCAPE_SPEED = 27;  // hitting a wall faster than this = ring out
 export const BOOST_MAX = 50;     // percent
 export const BOSS_ODDS = 1 / 60;  // how often the Ise lobster crashes a match
-export const FADE_EVERY = 0.3;   // CPUs: boost drops 1% this often between taps
-export const LET_GO = 0.25;      // a person's taps closer than this count as still tapping
-export const LET_GO_RATE = 20;   // then boost drains by this much a second (15% after one idle second)
+export const HEAT_MAX = 8;       // momentum steps, one for each time you drive into a rival
+const HEAT_HOLD = 4;             // seconds without a hit before it starts to cool
+const HEAT_COOL = 1.2;           // then one step goes this often
+const HEAT_GAP = 0.45;           // one clash cannot count twice
+const FLICK = 0.35;              // how long a snap of the stick stays "just now"
 export const SUDDEN_DEATH = 32;   // seconds
 // People get some slack against the computer's dishes, so a match is not over in a blink.
 export const GRIP = 0.78;         // share of a knockback a person takes
@@ -14,12 +16,23 @@ export const GRACE = 5;           // seconds at the start when nobody a person h
 const STICK_PUSH = 13;            // how hard the stick drives
 const person = (m, f) => !f.clone && (m.online ? f.human : f.isPlayer);
 const grip = (m, f) => person(m, f) ? GRIP : 1;
-// the stick, each way from -1 to 1
+// The stick, each way from -1 to 1. Snapping it hard over is what lands a critical hit.
 export function move(f, x, z) {
   const d = Math.hypot(x, z) || 1, k = d > 1 ? 1 / d : 1;
-  f.stick = Number.isFinite(d) && d > 0.12 ? [x * k, z * k] : null;
+  const on = Number.isFinite(d) && d > 0.12, [px, pz] = f.lean || [0, 0], before = Math.hypot(px, pz);
+  if (on && d * k > 0.8 && f.flickWait <= 0 && (before < 0.45 || (x * px + z * pz) / (d * before) < 0.3)) { f.flick = FLICK; f.flickWait = 0.9; }
+  f.lean = on ? [x * k, z * k] : null;
+  f.stick = f.lean;
 }
-
+function heatUp(m, f) {
+  if (m.time - f.gainAt < HEAT_GAP) return;
+  f.gainAt = m.time; f.coolAt = m.time + HEAT_HOLD;
+  if (f.heat >= HEAT_MAX) return;
+  f.heat++; f.boost = f.heat / HEAT_MAX * BOOST_MAX;
+  if (f.heat === HEAT_MAX) m.events.push({ type: 'fever', f, x: f.x, z: f.z });
+}
+const setHeat = (f, n) => { f.heat = n; f.boost = n / HEAT_MAX * BOOST_MAX; };
+const struck = (m, f, by) => { if (by >= 0) { f.lastHit = by; f.hitAt = m.time; } };
 export const KINDS = {
   ebi:       { name: '海老',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.43, seek: 3.2 },
   kuromame:  { name: '黒豆',     special: 'まめまめの爆撃', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.19, seek: 2.6 },
@@ -58,14 +71,14 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
       id: i, kind, isPlayer: i === 0, human: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
       r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0, giant: 0, blink: 0, blinkWait: 0,
-      stick: null, spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
+      stick: null, spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, heat: 0, coolAt: 0, gainAt: -9, flick: 0, flickWait: 0, lean: null, lastHit: -1, hitAt: -9,
       dash: 0, guard: 0, big: 0, bonk: 0, life: 0, think: rand() * 1.5,
     };
   });
   return {
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: [0, 1, 2].map(() => ({ state: 'idle', t: 0, x: 0, z: 0 })), hashiWait: rig.hashi ? 2 : 9 + rand() * 4, hashiSkip: rig.hashi,
-    shots: [], bolts: [],
+    shots: [], bolts: [], kos: [0, 0, 0, 0], mochi: { on: false, t: 0, x: 0, z: 0, y: 0 }, mochiWait: 6,
     raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 0, x: 0, z: 0, vx: 0, vz: 0, y: 0, phase: 'walk', move: '', mt: 0, tx: 0, tz: 0, queue: [], waves: 0 },
   };
 }
@@ -95,20 +108,6 @@ export function launch(m, vx, vz) {
   }
 }
 
-// One tap: +3% until 30%, then +2%, up to 50%.
-export function tap(m, f) {
-  if (!f.alive || m.over) return;
-  f.boost = Math.min(BOOST_MAX, f.boost + (f.boost < 30 ? 3 : 2));
-  f.idle = 0;
-  hurt(m, 0.6);  // mashing wears the lobster down too
-  const foe = nearestEnemy(m, f);
-  if ((foe || f.stick) && f.y <= 0.05) {
-    // each tap shoves the way the stick points, or at the nearest rival
-    const dx = f.stick ? f.stick[0] : foe.x - f.x, dz = f.stick ? f.stick[1] : foe.z - f.z, d = len(dx, dz) || 1;
-    f.vx += dx / d * 0.45; f.vz += dz / d * 0.45;
-  }
-}
-
 const ANCHOR = 0.1;  // share of a knockback that 魔よけの波動 lets through
 
 // Everything within reach is thrown outward from (x, z).
@@ -119,6 +118,7 @@ function blast(m, x, z, owner, radiusOf, speed) {
     const dx = f.x - x, dz = f.z - z, d = len(dx, dz) || 1;
     if (d > radiusOf + radius(f)) continue;
     const k = grip(m, f) * speed / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
+    struck(m, f, owner);
     f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
     f.dash = 0; f.combo = 0; f.volley = 0; f.blink = 0; f.slam = false;
   }
@@ -142,7 +142,7 @@ export function useSpecial(m, f) {
       const a = i / 4 * Math.PI * 2 + m.rand();
       m.fighters.push({
         ...f, id: m.fighters.length, clone: true, isPlayer: false, human: false,
-        r: 0.42, mass: 0.7, stick: null, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0,
+        r: 0.42, mass: 0.7, stick: null, lean: null, heat: 0, boost: 0, flick: 0, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0,
         seek: 7, life: 8, dash: 0, guard: 0, big: 0, bonk: 0, slam: false,
       });
     }
@@ -248,6 +248,7 @@ function stepSpecials(m, dt) {
       if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22 * (s.size || 1)) continue;
       if (raid(m) && s.owner !== -1) break;
       const k = grip(m, f) * (s.power || 24) / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
+      struck(m, f, s.owner);
       f.vx = s.vx / 9 * k; f.vz = s.vz / 9 * k; f.vy = 6; f.y = Math.max(f.y, 0.06); s.life = 0;
       m.events.push({ type: 'pip', x: s.x, z: s.z });
     }
@@ -257,7 +258,10 @@ function stepSpecials(m, dt) {
 
 function eliminate(m, f, how) {
   f.alive = false;
-  m.events.push({ type: how, f, x: f.x, z: f.z, vx: f.vx, vz: f.vz });
+  // whoever hit it last, not long ago, gets the credit
+  const by = how === 'ringout' && !f.clone && m.time - f.hitAt < 3 ? f.lastHit : -1;
+  if (by >= 0) m.kos[by]++;
+  m.events.push({ type: how, f, x: f.x, z: f.z, vx: f.vx, vz: f.vz, by, n: by >= 0 ? m.kos[by] : 0 });
 }
 
 // A small bean goes off on contact: the rival flies, the bean is gone.
@@ -286,6 +290,12 @@ function collide(m, a, b) {
   if (closing <= 0) return;
   // Spinning bodies kick each other harder than plain billiard balls.
   const kick = closing * 1.5 + 9.1;
+  // who is driving into whom, and whether either of them timed it
+  const va = a.vx * nx + a.vz * nz, vb = -(b.vx * nx + b.vz * nz), lead = va > vb ? a : b;
+  const timed = (f, ex, ez) => person(m, f) ? f.flick > 0 && !!f.stick && (f.stick[0] * ex + f.stick[1] * ez) / len(...f.stick) > 0.55 : m.rand() < 0.06;
+  const critA = timed(a, nx, nz), critB = timed(b, -nx, -nz);
+  const smash = lead.heat >= HEAT_MAX;
+  const force = f => ((f === a ? critA : critB) ? 1.7 : 1) * (smash && f === lead ? 1.7 : 1);
   const push = (f, other, sign) => {
     let k = kick * other.mass / (f.mass + other.mass) * (1 + other.boost / 100 * 0.6);
     if (f.big > 0) k *= 0.65;            // too big to be thrown far
@@ -296,7 +306,9 @@ function collide(m, a, b) {
     if (other.dash > 0) k *= 2.1;
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
     if (f.anchor > 0) k *= ANCHOR;
-    k *= grip(m, f);
+    k *= grip(m, f) * force(other);
+    if (force(f) > 1) k *= 0.6;          // a clean hit barely bounces back
+    struck(m, f, other.owner);
     f.vx += sign * nx * k - sign * nz * 0.7;
     f.vz += sign * nz * k + sign * nx * 0.7;
     f.gauge = Math.min(100, f.gauge + 9);
@@ -304,7 +316,12 @@ function collide(m, a, b) {
     if (f.y <= 0.05) f.vy = Math.min(9, 2 + k * 0.42);
   };
   push(a, b, -1); push(b, a, 1);
-  m.events.push({ type: 'hit', x: a.x + nx * radius(a), z: a.z + nz * radius(a), power: closing, a, b });
+  const hx = a.x + nx * radius(a), hz = a.z + nz * radius(a);
+  m.events.push({ type: 'hit', x: hx, z: hz, power: closing, a, b });
+  if (critA) { a.flick = 0; m.events.push({ type: 'crit', f: a, x: hx, z: hz }); }
+  if (critB) { b.flick = 0; m.events.push({ type: 'crit', f: b, x: hx, z: hz }); }
+  if (smash) { setHeat(lead, 2); lead.gainAt = m.time; lead.coolAt = m.time + HEAT_HOLD; m.events.push({ type: 'smash', f: lead, x: hx, z: hz }); }
+  else heatUp(m, lead);
 }
 
 // A giant Ise lobster drops in the moment a rare raid match starts: everyone takes it on together.
@@ -401,7 +418,12 @@ function stepRampage(m, dt) {
   if (Math.abs(b.z) > lim) { b.z = Math.sign(b.z) * lim; b.vz *= -1; }
   if (b.y < 1.4) for (const f of m.fighters) {
     if (len(f.x - b.x, f.z - b.z) > BOSS_R + radius(f)) continue;
-    if (fling(m, f, b.x, b.z, b.move === 'dash' && b.phase === 'act' ? 23 : 17)) hurt(m, 6 + Math.min(8, f.boost * 0.16));  // the faster you spin, the harder you hit it
+    if (!fling(m, f, b.x, b.z, b.move === 'dash' && b.phase === 'act' ? 23 : 17)) continue;
+    // momentum, a full flame and a well-timed snap all hit it harder
+    const crit = f.flick > 0, smash = f.heat >= HEAT_MAX;
+    hurt(m, (9 + Math.min(10, f.boost * 0.2)) * (crit ? 1.7 : 1) * (smash ? 1.7 : 1));
+    if (crit) { f.flick = 0; m.events.push({ type: 'crit', f, x: f.x, z: f.z }); }
+    if (smash) { setHeat(f, 2); m.events.push({ type: 'smash', f, x: f.x, z: f.z }); } else heatUp(m, f);
   }
 }
 
@@ -475,6 +497,27 @@ function stepHand(m, h, dt) {
   } else if (h.t <= 0) { h.state = 'idle'; h.caught = null; }
 }
 
+// A golden rice cake drops in now and then: first to touch it gets big, or a full gauge.
+function stepMochi(m, dt, co) {
+  const o = m.mochi;
+  if (co) { o.on = false; return; }
+  if (!o.on) {
+    m.mochiWait -= dt;
+    if (m.mochiWait > 0) return;
+    Object.assign(o, { on: true, t: 8, y: 6, x: (m.rand() - 0.5) * 4, z: (m.rand() - 0.5) * 4 });
+    m.events.push({ type: 'mochi-drop', x: o.x, z: o.z });
+    return;
+  }
+  o.t -= dt; o.y = Math.max(0, o.y - 7 * dt);
+  const f = o.y > 0.6 ? null : m.fighters.find(f => f.alive && !f.clone && f.y < 0.8 && len(f.x - o.x, f.z - o.z) < radius(f) + 0.45);
+  if (f) {
+    const gift = f.gauge < 60 ? 'gauge' : 'big';
+    if (gift === 'gauge') f.gauge = 100; else f.big = 4.5;
+    m.events.push({ type: 'mochi-get', f, gift, x: o.x, z: o.z });
+  }
+  if (f || o.t <= 0) { o.on = false; m.mochiWait = 9 + m.rand() * 5; }
+}
+
 export function step(m, dt) {
   if (m.over) return;
   m.time += dt;
@@ -490,6 +533,8 @@ export function step(m, dt) {
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
     }
     f.gauge = Math.min(100, f.gauge + dt * 7);
+    f.flick -= dt; f.flickWait -= dt;
+    if (f.heat > 0 && m.time > f.coolAt) { setHeat(f, f.heat - 1); f.coolAt = m.time + HEAT_COOL; }
     let ax = -f.x * 0.75 - f.z * 0.4, az = -f.z * 0.75 + f.x * 0.4;  // bowl + swirl
     const foe = co ? (m.boss.state === 'rampage' ? m.boss : null) : nearestEnemy(m, f);
     if (co && !foe) { const calm = Math.exp(-3 * dt); f.vx *= calm; f.vz *= calm; }  // hold still for the entrance
@@ -499,6 +544,10 @@ export function step(m, dt) {
       ax += (foe.x - f.x) / d * pull; az += (foe.z - f.z) / d * pull;
     }
     if (f.stick) { ax += f.stick[0] * STICK_PUSH; az += f.stick[1] * STICK_PUSH; }
+    if (m.mochi.on && !person(m, f) && !f.clone && !f.isPlayer) {  // the computer wants the rice cake too
+      const d = len(m.mochi.x - f.x, m.mochi.z - f.z) || 1;
+      ax += (m.mochi.x - f.x) / d * 4; az += (m.mochi.z - f.z) / d * 4;
+    }
     const air = f.y > 0 || f.vy > 0;  // anything above the floor still has to come down
     if (air) { ax = 0; az = 0; }
     const damp = Math.exp(-(air || f.dash > 0 ? 0.25 : 1.1) * dt);
@@ -516,10 +565,6 @@ export function step(m, dt) {
         } else m.events.push({ type: 'land', x: f.x, z: f.z });
       }
     }
-    if (person(m, f) || (!m.online && f.isPlayer)) {
-      f.idle += dt;
-      if (f.idle > LET_GO) f.boost = Math.max(0, f.boost - LET_GO_RATE * Math.min(dt, f.idle - LET_GO));
-    } else for (f.idle += dt; f.idle >= FADE_EVERY; f.idle -= FADE_EVERY) f.boost = Math.max(0, f.boost - 1);
     const fast = 1 + f.boost / 100;
     f.x += f.vx * dt * fast; f.z += f.vz * dt * fast;
 
@@ -539,12 +584,12 @@ export function step(m, dt) {
 
   for (const f of m.fighters) {
     if (f.human || f.clone || !f.alive) continue;
-    if (m.rand() < Math.min(4, 1.2 + 0.4 * (m.round - 1)) * dt) tap(m, f);
     if (f.gauge >= 100) {
       f.think -= dt;
       if (f.think <= 0) { useSpecial(m, f); f.think = 0.4 + m.rand() * 1.8; }
     }
   }
+  stepMochi(m, dt, co);
   if (co) { for (const h of m.hashi) { h.state = 'idle'; h.caught = null; } m.hashiWait = Math.max(m.hashiWait, 4); }
   else stepHashi(m, dt);
   stepBoss(m, dt);

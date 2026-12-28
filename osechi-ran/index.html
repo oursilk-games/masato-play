@@ -15,7 +15,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="おせちバトルロワイヤルは、おせちの具になって重箱の中で回りながらぶつかり合う縦画面の3Dバトルゲーム。画面を連打して加速し、必殺技で相手を場外へ吹っ飛ばして最後の一つを目指す。暗い和室、提灯、漆の重箱の見た目。">
+<meta name="claude:search" content="おせちバトルロワイヤルは、おせちの具になって重箱の中で回りながらぶつかり合う縦画面の3Dバトルゲーム。スティックで体当たりして勢いをため、必殺技で相手を場外へ吹っ飛ばして最後の一つを目指す。暗い和室、提灯、漆の重箱の見た目。">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -59,6 +59,10 @@
   #meters { width: 70%; margin: 4px auto 0; font-size: 14px; text-shadow: 0 2px 4px #000; }
   #meters div.bar { height: 10px; border: 1px solid rgba(244,232,207,.6); margin: 2px 0 7px; background: rgba(10,4,2,.6); }
   #meters i { display: block; height: 100%; width: 0; background: #e2b866; }
+  #meters div.bar { position: relative; }
+  #meters div.bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 2px), rgba(10,4,2,.95) calc(12.5% - 2px) 12.5%); }
+  #meters.max #boost { color: #ff5a1a; animation: hot .35s infinite alternate; }
+  @keyframes hot { to { transform: scale(1.15); text-shadow: 0 0 16px #ff8a1a; } }
   #boostbar { background: linear-gradient(90deg, #ffb347, #ff3a1c) !important; }
   #boost { display: inline-block; margin-left: 10px; font-size: 32px; font-weight: 800; line-height: 1.1; color: #ffb347; }
   #hint { position: absolute; left: 0; right: 0; bottom: calc(2% + 178px); text-align: center; font-size: 15px; text-shadow: 0 2px 4px #000; }
@@ -190,8 +194,8 @@
 <div id="keys" hidden>
   <b>操作方法</b>
   <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印 移動</div>
-  <div>クリック／<kbd>E</kbd><kbd>Space</kbd> 加速（連打）</div>
-  <div><kbd>K</kbd> 必殺技</div>
+  <div>ぶつける直前に倒すと会心</div>
+  <div><kbd>K</kbd><kbd>Space</kbd> 必殺技</div>
 </div>
 <div id="stage">
   <canvas id="view"></canvas>
@@ -217,7 +221,7 @@
 
   <div id="hud" class="layer" hidden>
     <div id="top"><div id="count"></div><div id="round"></div>
-      <div id="meters">加速<span id="boost">+0%</span><div class="bar"><i id="boostbar"></i></div></div>
+      <div id="meters">勢い<span id="boost">0／8</span><div class="bar"><i id="boostbar"></i></div></div>
     </div>
     <div id="alarm" hidden><b>緊急事態発生</b><small>ブー！ブー！ 巨大な伊勢海老が接近中</small></div>
     <div id="raid" hidden>伊勢海老の体力<div class="bar"><i id="raidbar"></i></div></div>
@@ -237,7 +241,7 @@
     <p>冗談じゃない。</p>
     <p>ベーゴマのようにぶつかり、<br>必殺技で相手を場外へ叩き出せ。</p>
     <p><em>最後の一品だけが、<br>その一言をもらえる。</em></p>
-    <ul><li><b>スティック</b>で動く</li><li><b>画面を連打</b>で加速</li><li><b>丸いボタン</b>で必殺技</li></ul>
+    <ul><li><b>スティック</b>で体当たり</li><li>直前に<b>グッと倒す</b>と会心</li><li>当てるほど<b>勢い</b>がたまる</li><li><b>丸いボタン</b>で必殺技</li></ul>
     <button class="red" id="intro-ok">心得た</button>
   </div>
 

@@ -854,5 +854,18 @@ export function createScene(canvas) {
     return ray.ray.intersectPlane(ground, V());
   };
 
-  return { fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
+  // the golden rice cake
+  const cake = new THREE.Group(); cake.visible = false; scene.add(cake);
+  const goldMochi = new THREE.MeshStandardMaterial({ color: '#ffd23a', metalness: 0.55, roughness: 0.28, emissive: '#7a4a00' });
+  const lower = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16), goldMochi); lower.scale.y = 0.55; lower.position.y = 0.26; cake.add(lower);
+  const upper = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), goldMochi); upper.scale.y = 0.6; upper.position.y = 0.6; cake.add(upper);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 40), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05; cake.add(halo);
+  const mochi = (o, time) => {
+    cake.visible = !!o && o.on && (o.t > 2 || Math.sin(time * 18) > 0);  // blinks before it goes
+    if (!cake.visible) return;
+    cake.position.set(o.x, o.y, o.z); cake.rotation.y = time * 2; halo.position.y = 0.05 - o.y; halo.scale.setScalar(1 + Math.sin(time * 7) * 0.12);
+  };
+
+  return { mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

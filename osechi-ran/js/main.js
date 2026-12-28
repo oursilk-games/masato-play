@@ -82,19 +82,11 @@ function toTitle() {
 function toAim() {
   phase = 'ready'; newMatch(); show('hud'); tally = { hits: 0, big: 0 };
   $('pad').hidden = false;
-  $('hint').innerHTML = 'スティックで移動<br>画面を連打で加速';
+  $('hint').innerHTML = 'スティックで体当たり<br>直前にグッと倒すと会心';
   $('hint').hidden = false;
   countdown = 2.4; said = 4;
   updateCount();
   caption(`<b>第${'一二三四五六七八九十'[round - 1] || round}番</b>${round === 1 ? '' : '相手の目つきが変わった。'}`, 2.2);
-}
-function accel() {
-  if (phase !== 'fight') return;
-  const f = me();
-  if (!f.alive) return;
-  if (match.online && !room.host) send('t'); else S.tap(match, f);
-  A.tick(f.boost);
-  world.burst(f.x, 0.3, f.z, 6, 1.6, '#ffd166');
 }
 function special() {
   if (phase !== 'fight') return;
@@ -173,7 +165,7 @@ function handle(e) {
     A.boom(); A.taiko(1); freeze = 0.12; world.shake(1.6); pop('乱入！'); flash();
     world.fx('ring', e.x, e.z, '#ff3b1f', 3); world.fx('pillar', e.x, e.z, '#ffb347', 2); world.burst(e.x, 0.4, e.z, 120, 11, '#ff6a2a');
   } else if (e.type === 'boss-fight') {
-    caption('<b>全員で倒せ！</b>ぶつかる・連打・必殺技で削れ', 2.6); A.taiko(1); pop('協力戦');
+    caption('<b>全員で倒せ！</b>体当たりと必殺技で削れ', 2.6); A.taiko(1); pop('協力戦');
   } else if (e.type === 'boss-down') {
     setTimeout(feastPicture, 400);
     A.boom(); A.win(); freeze = 0.25; slow = 1; focus = { x: e.x, z: e.z }; world.shake(1.8); flash(); pop('討伐成功！');
@@ -192,6 +184,20 @@ function handle(e) {
     world.fx('ring', e.x, e.z, '#ff8a3a', 1.2); world.burst(e.x, 0.6, e.z, 40, 8, '#ffd9a0');
   } else if (e.type === 'boss-leave') {
     A.whoosh(); caption('<b>逃げられた…</b>伊勢海老は帰っていった。', 2);
+  } else if (e.type === 'crit') {
+    A.boom(); freeze = 0.14; world.shake(1.1); world.fx('ring', e.x, e.z, '#ffffff', 1.6); world.burst(e.x, 0.6, e.z, 90, 11, '#fff6a8');
+    if (e.f === me()) { pop('会心！'); flash(); }
+  } else if (e.type === 'smash') {
+    A.boom(); A.taiko(1); freeze = 0.12; world.shake(1.4); world.fx('pillar', e.x, e.z, '#ff7a1a', 1.4); world.fx('ring', e.x, e.z, '#ff3b1f', 2); world.burst(e.x, 0.5, e.z, 120, 12, '#ff6a2a');
+    if (e.f === me()) pop('炎の一撃！');
+  } else if (e.type === 'fever') {
+    world.fx('ring', e.x, e.z, '#ff7a1a', 1.4);
+    if (e.f === me()) { A.special(); pop('勢い最高潮！'); }
+  } else if (e.type === 'mochi-drop') {
+    A.hop(); caption('<b>金のお餅！</b>取った者勝ち', 1.3);
+  } else if (e.type === 'mochi-get') {
+    A.special(); world.fx('pillar', e.x, e.z, '#ffd21f', 1.6); world.burst(e.x, 0.5, e.z, 90, 9, '#ffe27a');
+    if (e.f === me()) pop(e.gift === 'big' ? '巨大化！' : '必殺、満タン！');
   } else if (e.type === 'miss') {
     A.taiko(0.6); world.shake(0.25);
   } else if (e.type === 'vanish') {
@@ -204,6 +210,11 @@ function handle(e) {
       const name = e.f.isPlayer ? 'あなた' : S.KINDS[e.f.kind].name + (e.f.human ? '（対戦相手）' : '');
       caption({ ringout: `${name}、場外。`, grab: `${name}は、つままれた。`, stop: `${name}の回転が、止まった。` }[e.type]);
       if (e.type === 'ringout') { slow = 0.7; focus = { x: e.x, z: e.z }; }
+      // your own knock-out: the family roars
+      if (e.type === 'ringout' && e.by === me().owner && e.f.owner !== me().owner) {
+        slow = 1; excited = 2.6; A.win(); flash(); pop(e.n > 1 ? `${'二三四五'[e.n - 2] || e.n}品抜き！` : '落とした！');
+        for (const c of ['#ffd21f', '#ff4a2a', '#ffffff']) world.burst(e.x, 1, e.z, 70, 12, c);
+      }
     }
     if (e.type === 'ringout') falling.push({ obj, v: { x: e.vx * 0.8, y: 8, z: e.vz * 0.8 } });
     else if (e.type === 'stop') obj.userData.toppled = true;
@@ -272,8 +283,8 @@ function showResult() {
   if (r.up > 0) { pop('昇格！'); A.win(); }
 }
 
-// input: tap the field to speed up, plus one button for the special
-canvas.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); accel(); });
+// input: a stick to move and ram, plus one button for the special
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); });
 // the stick: drag from its middle. Up on the screen is away from the camera.
 const stick = $('stick'), knob = stick.querySelector('b'), held = new Set();
 let finger = null, tilt = [0, 0], nextSend = 0, sentTilt = '';
@@ -310,8 +321,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') e.preventDefault();
   if (ARROWS[e.code]) { e.preventDefault(); held.add(e.code); keyLean(); return; }
   if (e.repeat) return;
-  if (e.code === 'KeyE' || e.code === 'Space') accel();
-  if (e.code === 'KeyK' || e.code === 'ShiftLeft') special();
+  if (e.code === 'KeyK' || e.code === 'KeyE' || e.code === 'Space' || e.code === 'ShiftLeft') special();
 });
 const turn = d => { A.unlock(); pick = (pick + d + S.ORDER.length) % S.ORDER.length; A.taiko(0.4); toTitle(); };
 $('best').onclick = () => { A.unlock(); $('ladder-list').innerHTML = R.ladder(R.points()); $('ladder').hidden = false; };
@@ -445,7 +455,6 @@ function hostLoop(r) {
       const f = match.fighters[i], had = heardInput[i] || { t: 0, s: 0 };
       if (!f || !f.human || data.n !== feed.n) continue;
       // no more than a few taps per message, however fast someone claims to be
-      for (let k = Math.min(4, data.t - had.t); k > 0; k--) S.tap(match, f);
       if (data.s > had.s) S.useSpecial(match, f);
       S.move(f, +data.x || 0, +data.z || 0);
       heardInput[i] = data;
@@ -482,7 +491,7 @@ function hostLoop(r) {
     if (!wasOver) r.set('snap', JSON.stringify(snapshot()));
   }, 33));
 }
-const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'gauge', 'dash', 'guard', 'big', 'giant', 'vortex', 'combo'];
+const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'heat', 'gauge', 'dash', 'guard', 'big', 'giant', 'vortex', 'combo'];
 const round2 = v => Math.round(v * 100) / 100;
 function snapshot() {
   return {
@@ -491,6 +500,7 @@ function snapshot() {
     f: match.fighters.map(f => [f.kind, f.owner, +f.clone, +f.alive, +f.human, ...FIELDS.map(k => round2(f[k]))]),
     shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
     bolts: match.bolts.map(b => ({ x: round2(b.x), z: round2(b.z) })),
+    mochi: { on: match.mochi.on, x: round2(match.mochi.x), z: round2(match.mochi.z), y: round2(match.mochi.y), t: round2(match.mochi.t) },
     raided: round2(match.raided), boss: { y: round2(match.boss.y), phase: match.boss.phase, move: match.boss.move, mt: round2(match.boss.mt), tx: round2(match.boss.tx), tz: round2(match.boss.tz), hp: Math.ceil(match.boss.hp), beaten: match.boss.beaten, state: match.boss.state, t: round2(match.boss.t), x: round2(match.boss.x), z: round2(match.boss.z), vx: round2(match.boss.vx), vz: round2(match.boss.vz) },
     hashi: match.hashi.map(h => ({ state: h.state, t: round2(h.t), x: round2(h.x), z: round2(h.z), caught: h.caught ? h.caught.id : -1 })),
   };
@@ -501,7 +511,7 @@ function startMatch(game) {
   phase = 'ready'; newMatch(S.createOnline(game.kinds, game.humans)); show('hud'); $('keys').hidden = !isPC;
   tally = { hits: 0, big: 0 }; outbox = [];
   $('pad').hidden = false;
-  $('hint').innerHTML = 'スティックで移動<br>画面を連打で加速'; $('hint').hidden = false;
+  $('hint').innerHTML = 'スティックで体当たり<br>直前にグッと倒すと会心'; $('hint').hidden = false;
   countdown = 2.4; said = 4; startsAt = performance.now() + 2400;
   updateCount();
   caption('<b>ネット対戦</b>赤い「あなた」が、自分の具。', 2.2);
@@ -523,7 +533,7 @@ function receive(s) {
     FIELDS.forEach((k, j) => { if (k !== 'x' && k !== 'z') f[k] = v[j]; });
     f.to = { x: v[0], z: v[1] };
   });
-  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts; match.boss = s.boss; match.raided = s.raided;
+  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts; match.boss = s.boss; match.raided = s.raided; match.mochi = s.mochi;
   match.hashi = s.hashi.map(h => ({ ...h, caught: match.fighters[h.caught] }));
   match.over = s.over; match.winner = match.fighters[s.winner] || null;
   for (const [i, text] of s.ev) {
@@ -612,6 +622,8 @@ function pose(dt) {
   });
 
   world.boss(match.boss, time);
+  world.mochi(match.mochi, time);
+  if (phase === 'fight') for (const f of match.fighters) if (f.alive && f.heat >= S.HEAT_MAX && Math.random() < 0.7) world.burst(f.x, 0.3 + f.y, f.z, 4, 2.4, Math.random() < 0.5 ? '#ff4a12' : '#ffb020');
   const tips = world.serve(match.hashi, dt);
   match.hashi.forEach((h, i) => {
     const ring = world.dangers[i], tip = tips[i];
@@ -675,7 +687,8 @@ function tick(dt, draw = true) {
     $('raidbar').style.width = match.boss.hp / S.BOSS_HP * 100 + '%';
     const p = me(), btn = $('special');
     $('boostbar').style.width = p.boost / S.BOOST_MAX * 100 + '%';
-    $('boost').textContent = `+${Math.round(p.boost)}%`;
+    $('boost').textContent = p.heat >= S.HEAT_MAX ? 'MAX！' : `${p.heat}／${S.HEAT_MAX}`;
+    $('meters').classList.toggle('max', p.heat >= S.HEAT_MAX);
     btn.querySelector('i').style.height = p.gauge + '%';
     const label = (p.gauge >= 100 ? '押せ！<br>' : '') + S.KINDS[p.kind].special.replace('の', 'の<br>');
     const span = btn.querySelector('span'); if (span.dataset.label !== label) { span.dataset.label = label; span.innerHTML = label; }
@@ -707,5 +720,5 @@ toTitle();
 const invited = new URLSearchParams(location.search).get('room');
 if (invited) { openOnline('具を変えるなら「もどる」。「この部屋に入る」で参加します'); $('o-code').value = invited.slice(0, 4).toUpperCase(); typed(); }
 window.__ready = true;
-window.__game = { tick, accel, special, get match() { return match; }, get phase() { return phase; } };
+window.__game = { tick, special, get match() { return match; }, get phase() { return phase; } };
 requestAnimationFrame(frame);
