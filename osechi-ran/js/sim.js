@@ -33,6 +33,18 @@ function heatUp(m, f) {
 }
 const setHeat = (f, n) => { f.heat = n; f.boost = n / HEAT_MAX * BOOST_MAX; };
 const struck = (m, f, by) => { if (by >= 0) { f.lastHit = by; f.hitAt = m.time; } };
+// How good the computer's dishes are, 1 (gentle) to 5 (fierce). 3 is the everyday one.
+// drive: how hard they use the stick / react: seconds between choices / care: keeping off the edge and
+// away from chopsticks / crit: chance a clash is a clean hit / hunt: how often they pick on a person
+export const LEVELS = [null,
+  { weight: 0.9,  drive: 0,    react: 0.6,  care: 0,   crit: 0.02, hunt: 0,   wait: 2.4 },
+  { weight: 0.97, drive: 0.3,  react: 0.45, care: 0.3, crit: 0.05, hunt: 0,   wait: 1.9 },
+  { weight: 1.05, drive: 0.65, react: 0.28, care: 0.7, crit: 0.12, hunt: 0.2, wait: 1.2 },
+  { weight: 1.15, drive: 0.82, react: 0.18, care: 0.85, crit: 0.22, hunt: 0.5, wait: 0.7 },
+  { weight: 1.28, drive: 1,    react: 0.1,  care: 1,   crit: 0.34, hunt: 0.75, wait: 0.3 },
+];
+export const levelFor = streak => streak >= 4 ? 5 : streak >= 2 ? 4 : streak <= -5 ? 1 : streak <= -3 ? 2 : 3;  // wins (+) or losses (-) in a row
+
 export const KINDS = {
   ebi:       { name: '海老',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.43, seek: 3.2 },
   kuromame:  { name: '黒豆',     special: 'まめまめの爆撃', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.19, seek: 2.6 },
@@ -58,7 +70,7 @@ export const ORDER = Object.keys(KINDS);
 
 // Online: four seats, some held by people, the rest by the computer.
 export function createOnline(kinds, humans, rand = Math.random) {
-  const m = createMatch(kinds[0], 1, rand, kinds.slice(1));
+  const m = createMatch(kinds[0], 1, rand, kinds.slice(1), 3);
   m.online = true;
   m.fighters.forEach((f, i) => {
     f.human = humans[i];
@@ -67,13 +79,13 @@ export function createOnline(kinds, humans, rand = Math.random) {
   return m;
 }
 
-export function createMatch(playerKind, round = 1, rand = Math.random, rivals = null) {
+export function createMatch(playerKind, round = 1, rand = Math.random, rivals = null, level = 3) {
   // three rivals drawn from the rest of the box
   const others = rivals || ORDER.filter(k => k !== playerKind).map(k => [rand(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(a => a[1]);
   const spots = [[0, 2.9], [-2.9, 0], [0, -2.9], [2.9, 0]];
   const fighters = [playerKind, ...others].map((kind, i) => {
     const k = KINDS[kind];
-    const boost = i === 0 ? 1 : Math.min(1.45, 1 + 0.07 * (round - 1));
+    const boost = i === 0 ? 1 : LEVELS[level].weight;
     return {
       id: i, kind, isPlayer: i === 0, human: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
@@ -83,7 +95,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
     };
   });
   return {
-    fighters, time: 0, round, rand, over: false, winner: null, events: [],
+    fighters, level, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: [0, 1, 2].map(() => ({ state: 'idle', t: 0, x: 0, z: 0 })), hashiWait: rig.hashi ? 2 : 9 + rand() * 4, hashiSkip: rig.hashi,
     shots: [], bolts: [], kos: [0, 0, 0, 0], mochi: { on: false, t: 0, x: 0, z: 0, y: 0 }, mochiWait: 6,
     raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 0, x: 0, z: 0, vx: 0, vz: 0, y: 0, phase: 'walk', move: '', mt: 0, tx: 0, tz: 0, queue: [], waves: 0 },
@@ -326,7 +338,7 @@ function collide(m, a, b) {
   const kick = closing * 1.5 + 9.1;
   // who is driving into whom, and whether either of them timed it
   const va = a.vx * nx + a.vz * nz, vb = -(b.vx * nx + b.vz * nz), lead = va > vb ? a : b;
-  const timed = (f, ex, ez) => person(m, f) ? f.flick > 0 && !!f.stick && (f.stick[0] * ex + f.stick[1] * ez) / len(...f.stick) > 0.55 : m.rand() < 0.06;
+  const timed = (f, ex, ez) => person(m, f) ? f.flick > 0 && !!f.stick && (f.stick[0] * ex + f.stick[1] * ez) / len(...f.stick) > 0.55 : m.rand() < LEVELS[m.level].crit;
   const critA = timed(a, nx, nz), critB = timed(b, -nx, -nz);
   const smash = lead.heat >= HEAT_MAX;
   const force = f => ((f === a ? critA : critB) ? 1.7 : 1) * (smash && f === lead ? 1.7 : 1);
@@ -552,6 +564,31 @@ function stepMochi(m, dt, co) {
   if (f || o.t <= 0) { o.on = false; m.mochiWait = 9 + m.rand() * 5; }
 }
 
+// The computer's stick: get away from chopsticks and the edge, else come at a rival from the
+// middle side so the hit sends it outward.
+function steerCpu(m, f, dt) {
+  const L = LEVELS[m.level];
+  f.brain = (f.brain || 0) - dt;
+  if (f.brain > 0) return;
+  f.brain = L.react * (0.7 + m.rand() * 0.6);
+  if (!L.drive) return;
+  let x = 0, z = 0;
+  const hand = m.hashi.find(h => h.state === 'warn' && len(h.x - f.x, h.z - f.z) < 1.5);
+  if (hand && m.rand() < L.care) { x = f.x - hand.x || 0.1; z = f.z - hand.z; }
+  else if (!raid(m) && Math.max(Math.abs(f.x), Math.abs(f.z)) > 3 && m.rand() < L.care) { x = -f.x; z = -f.z; }
+  else if (raid(m)) { x = m.boss.x - f.x; z = m.boss.z - f.z; }
+  else {
+    const people = m.fighters.filter(o => o.alive && o.owner !== f.owner && person(m, o));
+    const foe = people.length && m.rand() < L.hunt ? people[0] : nearestEnemy(m, f);
+    if (foe) {
+      const out = len(foe.x, foe.z) || 1, lined = len(foe.x - f.x, foe.z - f.z) < 1.8 || m.level < 3;
+      x = foe.x - (lined ? 0 : foe.x / out * 0.9) - f.x; z = foe.z - (lined ? 0 : foe.z / out * 0.9) - f.z;
+    }
+  }
+  const d = len(x, z);
+  f.stick = d > 0.05 ? [x / d * L.drive, z / d * L.drive] : null;
+}
+
 export function step(m, dt) {
   if (m.over) return;
   m.time += dt;
@@ -567,6 +604,7 @@ export function step(m, dt) {
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
     }
     f.gauge = Math.min(100, f.gauge + dt * 7);
+    if (!f.clone && !person(m, f) && !f.isPlayer && m.boss.state !== 'warn' && m.boss.state !== 'roar') steerCpu(m, f, dt);
     f.flick -= dt; f.flickWait -= dt; if (f.frozen > 0) f.frozen -= dt;
     if (f.heat > 0 && m.time > f.coolAt) { setHeat(f, f.heat - 1); f.coolAt = m.time + HEAT_COOL; }
     let ax = -f.x * 0.75 - f.z * 0.4, az = -f.z * 0.75 + f.x * 0.4;  // bowl + swirl
@@ -621,7 +659,7 @@ export function step(m, dt) {
     if (f.human || f.clone || !f.alive) continue;
     if (f.gauge >= 100) {
       f.think -= dt;
-      if (f.think <= 0) { useSpecial(m, f); f.think = 0.4 + m.rand() * 1.8; }
+      if (f.think <= 0) { useSpecial(m, f); f.think = 0.2 + m.rand() * LEVELS[m.level].wait; }
     }
   }
   stepMochi(m, dt, co);

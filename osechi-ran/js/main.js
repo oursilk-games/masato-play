@@ -58,11 +58,16 @@ function syncMeshes() {
     world.scene.add(m); meshes.push(m);
   }
 }
+// wins (+) or losses (-) in a row on this device: it sets how hard the computer plays
+const streak = {
+  get: () => { try { return Number(localStorage.getItem('osechi-streak')) || 0; } catch { return 0; } },
+  add: won => { const n = streak.get(); try { localStorage.setItem('osechi-streak', won ? Math.max(0, n) + 1 : Math.min(0, n) - 1); } catch { /* private mode */ } },
+};
 function newMatch(made) {
   falling.length = 0;
   for (const t of nameTags.splice(0)) t.removeFromParent();
   meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; m.userData.grabbed = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
-  match = made || S.createMatch(S.ORDER[pick], round);
+  match = made || S.createMatch(S.ORDER[pick], round, Math.random, null, S.levelFor(streak.get()));
   match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
@@ -112,7 +117,7 @@ function cutIn(kind, mine) {
 }
 function updateCount() {
   $('count').innerHTML = `<small>残り</small>${match.fighters.filter(f => f.alive && !f.clone).length}`;
-  $('round').textContent = match.online ? 'ネット対戦' : round === 1 ? '第一番' : `${round - 1}連勝中`;
+  $('round').textContent = match.online ? 'ネット対戦' : `${round === 1 ? '第一番' : `${round - 1}連勝中`}　CPU ${'★'.repeat(match.level)}${'☆'.repeat(5 - match.level)}`;
 }
 
 const falling = [];
@@ -236,6 +241,7 @@ function handle(e) {
 }
 
 function showResult() {
+  if (!match.online && !match.test) streak.add(match.won || match.boss.beaten);
   $('back').textContent = '具を選ぶ';
   phase = 'result'; show('result');
   const beaten = match.boss.beaten;

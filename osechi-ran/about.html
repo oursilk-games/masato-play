@@ -25,5 +25,13 @@
 
 </main>
 <footer><nav><a href="./">ゲームで遊ぶ</a><a href="howto.html">遊び方</a><a href="zukan.html">おせち図鑑</a><a href="privacy.html">プライバシーポリシー</a><a href="about.html" aria-current=page>運営者情報・お問い合わせ</a></nav></footer>
+<script>
+// the form is received by Netlify only; elsewhere, don't offer a form that goes nowhere
+if (!location.hostname.endsWith('.netlify.app')) {
+  const f = document.forms.contact;
+  f.hidden = true;
+  f.insertAdjacentHTML('afterend', '<p>お問い合わせフォームは準備中です。</p>');
+}
+</script>
 </body>
 </html>
