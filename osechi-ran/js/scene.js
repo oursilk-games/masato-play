@@ -793,7 +793,7 @@ export function createScene(canvas) {
     const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : who ? (who.x / HALF) * 0.55 : 0;
     const zoom = view.title ? 0.95 : view.focus ? 0.55 : view.reach ? 1.12 : who ? 0.7 : 1;
     focus.set(0, 0.4, -1.2);
-    if (who) focus.set(who.x * 0.6, 1.1, who.z * 0.45 - 1.6);
+    if (who) focus.set(who.x * 0.6, 0.2, who.z * 0.55 - 0.5);  // leaves room for the stick below
     if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
     look.lerp(focus, 1 - Math.exp(-(who ? 3 : 6) * dt));
     want.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(dist * zoom).add(look);

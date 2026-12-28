@@ -82,7 +82,7 @@ function toTitle() {
 function toAim() {
   phase = 'ready'; newMatch(); show('hud'); tally = { hits: 0, big: 0 };
   $('pad').hidden = false;
-  $('hint').innerHTML = '画面を連打して加速';
+  $('hint').innerHTML = 'スティックで移動<br>画面を連打で加速';
   $('hint').hidden = false;
   countdown = 2.4; said = 4;
   updateCount();
@@ -274,11 +274,42 @@ function showResult() {
 
 // input: tap the field to speed up, plus one button for the special
 canvas.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); accel(); });
+// the stick: drag from its middle. Up on the screen is away from the camera.
+const stick = $('stick'), knob = stick.querySelector('b'), held = new Set();
+let finger = null, tilt = [0, 0], nextSend = 0, sentTilt = '';
+function lean(x, y) {
+  const d = Math.hypot(x, y), k = d > 1 ? 1 / d : 1;
+  tilt = [x * k, y * k];
+  const reach = stick.clientWidth * 0.3;
+  knob.style.transform = `translate(${tilt[0] * reach}px, ${tilt[1] * reach}px)`;
+}
+function grabStick(e) {
+  const r = stick.getBoundingClientRect(), half = r.width * 0.34;
+  lean((e.clientX - r.left - r.width / 2) / half, (e.clientY - r.top - r.height / 2) / half);
+}
+stick.addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); finger = e.pointerId; stick.setPointerCapture(finger); grabStick(e); });
+stick.addEventListener('pointermove', e => { if (e.pointerId === finger) grabStick(e); });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(type, e => { if (e.pointerId === finger) { finger = null; lean(0, 0); } });
+const ARROWS = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
+const keyLean = () => { let x = 0, y = 0; for (const c of held) { x += ARROWS[c][0]; y += ARROWS[c][1]; } lean(x, y); };
+addEventListener('keyup', e => { if (held.delete(e.code)) keyLean(); });
+addEventListener('blur', () => { held.clear(); finger = null; lean(0, 0); });
+// turn the tilt by the camera's swing and hand it to the dish
+function steer() {
+  const f = me(), a = f.x / S.HALF * 0.55, [x, y] = tilt;
+  const w = [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)];
+  if (!match.online || room.host) return S.move(f, w[0], w[1]);
+  const now = performance.now(), sx = round2(w[0]), sy = round2(w[1]), key = `${sx},${sy}`;
+  if (key === sentTilt || now < nextSend) return;
+  sentTilt = key; nextSend = now + 90; sent.x = sx; sent.z = sy;
+  room.set(`input/${room.seat}`, JSON.stringify(sent));
+}
 $('special').addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); special(); });
 addEventListener('keydown', e => {
   if (e.target === $('o-code')) return;
   if (phase !== 'fight' && phase !== 'ready') return;
   if (e.code === 'Space') e.preventDefault();
+  if (ARROWS[e.code]) { e.preventDefault(); held.add(e.code); keyLean(); return; }
   if (e.repeat) return;
   if (e.code === 'KeyE' || e.code === 'Space') accel();
   if (e.code === 'KeyK' || e.code === 'ShiftLeft') special();
@@ -289,7 +320,8 @@ $('ladder').onclick = () => { $('ladder').hidden = true; };
 // Browsers only allow sound after a tap: any first tap starts the menu music.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { A.unlock(); $('soundhint').hidden = true; });
 A.loadMusic();
-$('begin').onclick = () => { A.unlock(); A.taiko(); choosing = true; toTitle(); };
+$('begin').onclick = () => { A.unlock(); A.taiko(); $('intro').hidden = false; };
+$('intro-ok').onclick = () => { A.taiko(0.6); $('intro').hidden = true; choosing = true; toTitle(); };
 $('to-top').onclick = () => { choosing = false; toTitle(); };
 $('prev').onclick = () => turn(-1);
 $('next').onclick = () => turn(1);
@@ -416,6 +448,7 @@ function hostLoop(r) {
       // no more than a few taps per message, however fast someone claims to be
       for (let k = Math.min(4, data.t - had.t); k > 0; k--) S.tap(match, f);
       if (data.s > had.s) S.useSpecial(match, f);
+      S.move(f, +data.x || 0, +data.z || 0);
       heardInput[i] = data;
     }
   });
@@ -469,7 +502,7 @@ function startMatch(game) {
   phase = 'ready'; newMatch(S.createOnline(game.kinds, game.humans)); show('hud'); $('keys').hidden = !isPC;
   tally = { hits: 0, big: 0 }; outbox = [];
   $('pad').hidden = false;
-  $('hint').innerHTML = '画面を連打して加速'; $('hint').hidden = false;
+  $('hint').innerHTML = 'スティックで移動<br>画面を連打で加速'; $('hint').hidden = false;
   countdown = 2.4; said = 4; startsAt = performance.now() + 2400;
   updateCount();
   caption('<b>ネット対戦</b>赤い「あなた」が、自分の具。', 2.2);
@@ -479,7 +512,7 @@ function receive(s) {
   lastSnap = performance.now();
   if (!match.online || sent.n !== s.n) {
     if (s.over) return;  // the end of a match we never saw
-    sent = { n: s.n, t: 0, s: 0 }; heard = 0;
+    sent = { n: s.n, t: 0, s: 0 }; heard = 0; sentTilt = '';
     startMatch(s);
   }
   s.f.forEach((row, i) => {
@@ -625,6 +658,7 @@ function tick(dt, draw = true) {
     }
   }
   if (phase === 'fight') {
+    steer();
     if (match.time > 5) $('hint').hidden = true;
     // online the host's clock runs the match, so nobody's hit-stop slows the others
     if (!match.online) { if (g) S.step(match, g); }
@@ -643,8 +677,9 @@ function tick(dt, draw = true) {
     const p = me(), btn = $('special');
     $('boostbar').style.width = p.boost / S.BOOST_MAX * 100 + '%';
     $('boost').textContent = `+${Math.round(p.boost)}%`;
-    btn.querySelector('i').style.width = p.gauge + '%';
-    btn.querySelector('span').textContent = p.gauge >= 100 ? `押せ！ ${S.KINDS[p.kind].special}` : S.KINDS[p.kind].special;
+    btn.querySelector('i').style.height = p.gauge + '%';
+    const label = (p.gauge >= 100 ? '押せ！<br>' : '') + S.KINDS[p.kind].special.replace('の', 'の<br>');
+    const span = btn.querySelector('span'); if (span.dataset.label !== label) { span.dataset.label = label; span.innerHTML = label; }
     btn.classList.toggle('ready', p.gauge >= 100);
     if (match.online && !room.host && performance.now() - lastSnap > 2500) caption('相手の通信を待っています…', 0.3);
     if (match.time - match.raided > S.SUDDEN_DEATH && !match.sudden) { match.sudden = true; caption('<b>延長戦</b>お重が、傾きはじめた。'); A.taiko(); }

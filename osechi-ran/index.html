@@ -47,11 +47,13 @@
   #pop { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-size: 36px; font-weight: 800; color: #ffd166; }
   #pop.go { animation: pop .9s ease-out both; }
   @keyframes pop { 0% { opacity: 0; transform: scale(2.2); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
-  #special { position: absolute; bottom: 3.5%; left: 50%; transform: translateX(-50%); width: min(80%, 320px); padding: 12px 0; font-size: 22px; font-weight: 800; border: 2px solid rgba(226,184,102,.75); background: rgba(20,8,4,.78); overflow: hidden; touch-action: none; }
-  #special i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(226,184,102,.3); }
+  #stick { position: absolute; bottom: 2.5%; left: 50%; transform: translateX(-50%); width: 118px; height: 118px; border-radius: 50%; border: 2px solid rgba(244,232,207,.65); background: rgba(20,8,4,.4); pointer-events: auto; touch-action: none; }
+  #stick b { position: absolute; left: 32px; top: 32px; width: 50px; height: 50px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3d6, #b98d45); box-shadow: 0 4px 10px rgba(0,0,0,.6); }
+  #special { position: absolute; bottom: calc(2.5% + 130px); left: 50%; transform: translateX(-50%); width: 94px; height: 94px; border-radius: 50%; padding: 4px; line-height: 1.35; font-size: 13px; font-weight: 800; border: 2px solid rgba(226,184,102,.75); background: rgba(20,8,4,.78); overflow: hidden; touch-action: none; }
+  #special i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(226,184,102,.3); }
   #special span { position: relative; }
-  #special span.key { display: none; margin-left: 10px; }
-  .pc #special span.key { display: inline; }
+  #special span.key { display: none; }
+  .pc #special span.key { display: block; font-size: 11px; }
   #special.ready { background: #9a1c10; animation: ready .8s infinite alternate; }
   @keyframes ready { to { box-shadow: 0 0 28px 6px rgba(255,170,60,.75); } }
   #meters { width: 70%; margin: 4px auto 0; font-size: 14px; text-shadow: 0 2px 4px #000; }
@@ -59,7 +61,13 @@
   #meters i { display: block; height: 100%; width: 0; background: #e2b866; }
   #boostbar { background: linear-gradient(90deg, #ffb347, #ff3a1c) !important; }
   #boost { display: inline-block; margin-left: 10px; font-size: 32px; font-weight: 800; line-height: 1.1; color: #ffb347; }
-  #hint { position: absolute; left: 0; right: 0; bottom: calc(3.5% + 158px); text-align: center; font-size: 18px; }
+  #hint { position: absolute; left: 0; right: 0; bottom: calc(2.5% + 236px); text-align: center; font-size: 16px; text-shadow: 0 2px 4px #000; }
+  #intro { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 20px; background: rgba(8,3,1,.94); pointer-events: auto; z-index: 3; }
+  #intro h2 { font-size: 38px; letter-spacing: .1em; color: #ffd166; margin: 0 0 8px; }
+  #intro p { font-size: 19px; line-height: 1.9; margin: 4px 0; letter-spacing: .08em; }
+  #intro em { font-style: normal; font-weight: 800; font-size: 21px; }
+  #intro ul { list-style: none; margin: 14px 0; padding: 12px 22px; border-block: 1px solid rgba(226,184,102,.6); font-size: 15px; line-height: 2; }
+  #intro ul b { color: #e2b866; }
   #result { background: rgba(8,3,1,.84); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; pointer-events: auto; }
   #verdict { font-size: 84px; font-weight: 800; line-height: 1.1; }
   #story { font-size: 18px; line-height: 2; white-space: pre-line; }
@@ -178,6 +186,7 @@
 <body>
 <div id="keys" hidden>
   <b>操作方法</b>
+  <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印 移動</div>
   <div>クリック／<kbd>E</kbd><kbd>Space</kbd> 加速（連打）</div>
   <div><kbd>K</kbd> 必殺技</div>
 </div>
@@ -215,7 +224,17 @@
     <div id="hint"></div>
     <div id="pad">
       <button id="special"><i></i><span></span><span class="key">［K］</span></button>
+      <div id="stick" aria-label="移動スティック"><b></b></div>
     </div>
+  </div>
+
+  <div id="intro" class="layer" hidden>
+    <h2>お重は、戦場。</h2>
+    <p>おせちが、ベーゴマのように<br>回り、ぶつかり合う。</p>
+    <p>必殺技で、相手を<br>場外へ叩き出せ。</p>
+    <p><em>最後に残る一品が、勝者。</em></p>
+    <ul><li><b>スティック</b>で動く</li><li><b>画面を連打</b>で加速</li><li><b>丸いボタン</b>で必殺技</li></ul>
+    <button class="red" id="intro-ok">心得た</button>
   </div>
 
   <div id="result" class="layer" hidden>

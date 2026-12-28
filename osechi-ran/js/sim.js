@@ -7,6 +7,18 @@ export const FADE_EVERY = 0.3;   // CPUs: boost drops 1% this often between taps
 export const LET_GO = 0.25;      // a person's taps closer than this count as still tapping
 export const LET_GO_RATE = 20;   // then boost drains by this much a second (15% after one idle second)
 export const SUDDEN_DEATH = 32;   // seconds
+// People get some slack against the computer's dishes, so a match is not over in a blink.
+export const GRIP = 0.78;         // share of a knockback a person takes
+export const FOOTING = 1.25;     // how much harder a person is to throw out
+export const GRACE = 5;           // seconds at the start when nobody a person holds can fall out
+const STICK_PUSH = 13;            // how hard the stick drives
+const person = (m, f) => !f.clone && (m.online ? f.human : f.isPlayer);
+const grip = (m, f) => person(m, f) ? GRIP : 1;
+// the stick, each way from -1 to 1
+export function move(f, x, z) {
+  const d = Math.hypot(x, z) || 1, k = d > 1 ? 1 / d : 1;
+  f.stick = Number.isFinite(d) && d > 0.12 ? [x * k, z * k] : null;
+}
 
 export const KINDS = {
   ebi:       { name: '海老',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.43, seek: 3.2 },
@@ -46,14 +58,14 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
       id: i, kind, isPlayer: i === 0, human: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
       r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0, giant: 0, blink: 0, blinkWait: 0,
-      spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
+      stick: null, spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, idle: 0,
       dash: 0, guard: 0, big: 0, bonk: 0, life: 0, think: rand() * 1.5,
     };
   });
   return {
     fighters, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: [0, 1, 2].map(() => ({ state: 'idle', t: 0, x: 0, z: 0 })), hashiWait: rig.hashi ? 2 : 9 + rand() * 4, hashiSkip: rig.hashi,
-    steer: null, shots: [], bolts: [],
+    shots: [], bolts: [],
     raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 0, x: 0, z: 0, vx: 0, vz: 0, y: 0, phase: 'walk', move: '', mt: 0, tx: 0, tz: 0, queue: [], waves: 0 },
   };
 }
@@ -90,8 +102,9 @@ export function tap(m, f) {
   f.idle = 0;
   hurt(m, 0.6);  // mashing wears the lobster down too
   const foe = nearestEnemy(m, f);
-  if (foe && f.y <= 0.05) {
-    const dx = foe.x - f.x, dz = foe.z - f.z, d = len(dx, dz) || 1;
+  if ((foe || f.stick) && f.y <= 0.05) {
+    // each tap shoves the way the stick points, or at the nearest rival
+    const dx = f.stick ? f.stick[0] : foe.x - f.x, dz = f.stick ? f.stick[1] : foe.z - f.z, d = len(dx, dz) || 1;
     f.vx += dx / d * 0.45; f.vz += dz / d * 0.45;
   }
 }
@@ -105,7 +118,7 @@ function blast(m, x, z, owner, radiusOf, speed) {
     if (!f.alive || f.owner === owner) continue;
     const dx = f.x - x, dz = f.z - z, d = len(dx, dz) || 1;
     if (d > radiusOf + radius(f)) continue;
-    const k = speed / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
+    const k = grip(m, f) * speed / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
     f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
     f.dash = 0; f.combo = 0; f.volley = 0; f.blink = 0; f.slam = false;
   }
@@ -129,7 +142,7 @@ export function useSpecial(m, f) {
       const a = i / 4 * Math.PI * 2 + m.rand();
       m.fighters.push({
         ...f, id: m.fighters.length, clone: true, isPlayer: false, human: false,
-        r: 0.42, mass: 0.7, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0,
+        r: 0.42, mass: 0.7, stick: null, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0,
         seek: 7, life: 8, dash: 0, guard: 0, big: 0, bonk: 0, slam: false,
       });
     }
@@ -234,7 +247,7 @@ function stepSpecials(m, dt) {
       if (s.life <= 0 || !f.alive || f.owner === s.owner || f.y > 0.8) continue;
       if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22 * (s.size || 1)) continue;
       if (raid(m) && s.owner !== -1) break;
-      const k = (s.power || 24) / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
+      const k = grip(m, f) * (s.power || 24) / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
       f.vx = s.vx / 9 * k; f.vz = s.vz / 9 * k; f.vy = 6; f.y = Math.max(f.y, 0.06); s.life = 0;
       m.events.push({ type: 'pip', x: s.x, z: s.z });
     }
@@ -283,6 +296,7 @@ function collide(m, a, b) {
     if (other.dash > 0) k *= 2.1;
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
     if (f.anchor > 0) k *= ANCHOR;
+    k *= grip(m, f);
     f.vx += sign * nx * k - sign * nz * 0.7;
     f.vz += sign * nz * k + sign * nx * 0.7;
     f.gauge = Math.min(100, f.gauge + 9);
@@ -453,7 +467,7 @@ function stepHand(m, h, dt) {
     for (const f of m.fighters) {
       if (!f.alive) continue;
       const d = len(f.x - h.x, f.z - h.z);
-      if (d < bd) { bd = d; caught = f; }
+      if (d < bd && d < (person(m, f) ? 0.8 : 1.0)) { bd = d; caught = f; }
     }
     if (caught) eliminate(m, caught, 'grab');
     else m.events.push({ type: 'miss' });
@@ -481,12 +495,10 @@ export function step(m, dt) {
     if (co && !foe) { const calm = Math.exp(-3 * dt); f.vx *= calm; f.vz *= calm; }  // hold still for the entrance
     if (foe && f.dash <= 0) {
       const d = len(foe.x - f.x, foe.z - f.z) || 1;
-      ax += (foe.x - f.x) / d * f.seek; az += (foe.z - f.z) / d * f.seek;
+      const pull = f.stick ? f.seek * 0.2 : f.seek;  // the stick has the say
+      ax += (foe.x - f.x) / d * pull; az += (foe.z - f.z) / d * pull;
     }
-    if (f.isPlayer && m.steer) {
-      const dx = m.steer.x - f.x, dz = m.steer.z - f.z, d = len(dx, dz);
-      if (d > 0.2) { ax += dx / d * 8; az += dz / d * 8; }
-    }
+    if (f.stick) { ax += f.stick[0] * STICK_PUSH; az += f.stick[1] * STICK_PUSH; }
     const air = f.y > 0 || f.vy > 0;  // anything above the floor still has to come down
     if (air) { ax = 0; az = 0; }
     const damp = Math.exp(-(air || f.dash > 0 ? 0.25 : 1.1) * dt);
@@ -504,7 +516,7 @@ export function step(m, dt) {
         } else m.events.push({ type: 'land', x: f.x, z: f.z });
       }
     }
-    if (m.online ? f.human : f.isPlayer) {
+    if (person(m, f) || (!m.online && f.isPlayer)) {
       f.idle += dt;
       if (f.idle > LET_GO) f.boost = Math.max(0, f.boost - LET_GO_RATE * Math.min(dt, f.idle - LET_GO));
     } else for (f.idle += dt; f.idle >= FADE_EVERY; f.idle -= FADE_EVERY) f.boost = Math.max(0, f.boost - 1);
@@ -515,7 +527,8 @@ export function step(m, dt) {
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) {
       if (Math.abs(f[p]) <= lim || f[p] * f[v] <= 0) continue;
       const limit = co ? 99 : (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (clock - SUDDEN_DEATH) * 0.025) : 1);
-      if (Math.abs(f[v]) > limit) { eliminate(m, f, 'ringout'); break; }
+      const hold = person(m, f) ? (clock < GRACE ? 99 : FOOTING) : 1;
+      if (Math.abs(f[v]) > limit * hold) { eliminate(m, f, 'ringout'); break; }
       f[p] = Math.sign(f[p]) * lim; f[v] *= -0.92;
     }
   }
