@@ -166,7 +166,7 @@ function handle(e) {
   } else if (e.type === 'volley') {
     A.whoosh(); A.taiko(0.6); world.fx('ring', e.x, e.z, '#fff27a', 1.6); world.burst(e.x, 0.5, e.z, 40, 7, '#fff27a');
   } else if (e.type === 'warn') {
-    A.warn(); caption(`箸が、来る。${e.hands > 1 ? `<b>${e.hands}人同時！</b>` : '<br>'}<small>連打で逃げろ</small>`, 1.6);
+    A.warn(); caption(`箸が、来る。${e.hands > 1 ? `<b>${e.hands}人同時！</b>` : '<br>'}<small>スティックで逃げろ</small>`, 1.6);
   } else if (e.type === 'boss-warn') {
     A.siren(); A.taiko(1); world.shake(0.6);
   } else if (e.type === 'boss-land') {
@@ -265,8 +265,8 @@ function showResult() {
   const box = $('rank');
   if (!ranked) { box.innerHTML = match.test ? 'テストの試合は、ランクが変わりません' : '友達との対戦は、ランクが変わりません'; return; }
   const humans = match.fighters.filter(f => f.human && !f.clone).length;
-  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', round, beaten ? 100 : 0);
-  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">${r.change >= 0 ? '+' : ''}${r.change}点${r.bonus ? '（伊勢海老討伐）' : ''}</span>${R.card(r.after)}`;
+  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', beaten ? 100 : 0);
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（伊勢海老討伐）' : ''}</span>${R.card(r.after)}`;
   resultText += `ランク「${R.rankName(r.after)}」`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   if (r.up > 0) { pop('昇格！'); A.win(); }
