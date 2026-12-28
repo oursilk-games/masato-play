@@ -374,12 +374,15 @@ function spin(times) {
 // what is in the purse, and the invitation campaign while it lasts
 function showPurse() {
   $('purse').textContent = `${G.PRICE}文でガチャ1回　いま${G.mon()}文・お年玉${G.tickets()}枚`;
-  for (const b of document.querySelectorAll('.invite')) b.hidden = !G.inviteOpen();
+  for (const b of document.querySelectorAll('.invite')) {
+    b.hidden = !G.inviteOpen();
+    b.innerHTML = `LINEで共有　あと${G.inviteNeeds()}人でお年玉${G.INVITE_GIFT}枚<small>1月1日23:59まで・あと${G.giftsLeft()}回もらえる</small>`;
+  }
 }
 for (const b of document.querySelectorAll('.invite')) b.onclick = () => {
   const url = location.origin + location.pathname;
   window.open('https://line.me/R/share?text=' + encodeURIComponent(`おせちバトルロワイヤルで勝負しよう！ ${url}`), '_blank', 'noopener');
-  if (G.claimInvite()) { A.win(); flash(); }
+  if (G.share()) { A.win(); flash(); }
   showPurse(); if (!$('gacha').hidden) showGacha();
 };
 showPurse();

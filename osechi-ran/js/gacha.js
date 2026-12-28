@@ -5,7 +5,9 @@ export const BASE = ORDER.slice(0, 12);
 export const EXTRA = ORDER.slice(12);
 export const PRICE = 1000;            // 文 per turn; one お年玉 also buys one turn
 export const WIN_PAY = 150;
-export const INVITE_GIFT = 10;
+export const INVITE_GIFT = 5;
+export const INVITE_PEOPLE = 2;
+export const INVITE_TIMES = 2;
 export const INVITE_ENDS = Date.parse('2027-01-02T00:00:00+09:00');  // through 1月1日 23:59
 export const GOLD_RATE = 1 / 16 / 5;  // a golden look: 1 in 80 per turn
 const REFUND = 200;                   // 文 back for a dish you already have, once the set is complete
@@ -24,11 +26,17 @@ export const tickets = () => {
 export const turns = () => tickets() + Math.floor(mon() / PRICE);  // how many turns the purse buys
 export const earn = n => write('osechi-mon', mon() + n);
 export const gift = n => write('osechi-ticket', tickets() + n);
-// the LINE invitation campaign: once per device, until the deadline
-export const inviteOpen = (now = Date.now()) => now < INVITE_ENDS && !read('osechi-invited', false);
-export function claimInvite() {
+// the LINE invitation campaign: tickets for every two friends shared with, twice per device, until the deadline
+const sent = () => (read('osechi-invited', false) ? INVITE_PEOPLE * INVITE_TIMES : Number(read('osechi-invites', 0)) || 0);  // the flag: the earlier one-off gift
+export const inviteOpen = (now = Date.now()) => now < INVITE_ENDS && sent() < INVITE_PEOPLE * INVITE_TIMES;
+export const inviteNeeds = () => INVITE_PEOPLE - (sent() % INVITE_PEOPLE);  // shares still needed for the next gift
+export const giftsLeft = () => INVITE_TIMES - Math.floor(sent() / INVITE_PEOPLE);
+export function share() {  // true when this share completes a pair
   if (!inviteOpen()) return false;
-  write('osechi-invited', true); gift(INVITE_GIFT);
+  const n = sent() + 1;
+  write('osechi-invites', n);
+  if (n % INVITE_PEOPLE) return false;
+  gift(INVITE_GIFT);
   return true;
 }
 export const owned = () => [...BASE, ...new Set(read('osechi-owned', []).map(renamed).filter(k => EXTRA.includes(k)))];
