@@ -15,23 +15,32 @@
 <dl><dt>サイト名</dt><dd>おせちバトルロワイヤル</dd><dt>運営者</dt><dd>おせちバトルロワイヤル制作チーム</dd><dt>内容</dt><dd>おせちを題材にした無料のブラウザゲーム</dd></dl>
 <h2>お問い合わせ</h2>
 <p>不具合の報告やご意見は、こちらから送ってください。返信を希望する場合は、連絡先も書いてください。</p>
-<form name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field">
-<input type="hidden" name="form-name" value="contact">
-<p hidden><input name="bot-field"></p>
-<label>内容<textarea name="message" rows="6" required></textarea></label>
-<label>返信先のメールアドレス（任意）<input type="email" name="email"></label>
+<form id="contact">
+<p hidden><input name="bot-field" tabindex="-1" autocomplete="off"></p>
+<label>内容（1000文字まで）<textarea name="message" rows="6" maxlength="1000" required></textarea></label>
+<label>返信先のメールアドレス（任意）<input type="email" name="email" maxlength="100"></label>
 <button type="submit">送信する</button>
+<p id="sent" role="status"></p>
 </form>
 
 </main>
 <footer><nav><a href="./">ゲームで遊ぶ</a><a href="howto.html">遊び方</a><a href="zukan.html">おせち図鑑</a><a href="privacy.html">プライバシーポリシー</a><a href="about.html" aria-current=page>運営者情報・お問い合わせ</a></nav></footer>
-<script>
-// the form is received by Netlify only; elsewhere, don't offer a form that goes nowhere
-if (!location.hostname.endsWith('.netlify.app')) {
-  const f = document.forms.contact;
-  f.hidden = true;
-  f.insertAdjacentHTML('afterend', '<p>お問い合わせフォームは準備中です。</p>');
-}
+<script type="module">
+import { contact } from './js/net.js';
+const form = document.getElementById('contact'), note = document.getElementById('sent'), button = form.querySelector('button');
+form.onsubmit = async e => {
+  e.preventDefault();
+  const v = new FormData(form), message = String(v.get('message')).trim();
+  if (!message || v.get('bot-field')) return;
+  button.disabled = true; note.textContent = '送信しています…';
+  try {
+    await Promise.race([contact(message, String(v.get('email')).trim()), new Promise((_, no) => setTimeout(no, 15000))]);
+    form.reset(); note.textContent = '送信しました。ありがとうございます。';
+  } catch {
+    note.textContent = '送信できませんでした。時間をおいて、もう一度お試しください。';
+  }
+  button.disabled = false;
+};
 </script>
 </body>
 </html>

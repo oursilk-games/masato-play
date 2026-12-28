@@ -310,3 +310,15 @@ export async function random(kind, pt, name = '', gold = false) {
   D.onDisconnect(at('lobby')).remove();
   return room;
 }
+
+// A message from the contact form. It can only be added, five per visitor, and nobody can read it from a
+// page: the owner reads it in the Firebase console.
+export async function contact(message, email) {
+  await connect();
+  for (let slot = 1; slot <= 5; slot++) {
+    try {
+      await D.set(at(`contact/${uid}/${slot}`), { message, ...(email ? { email } : {}), at: D.serverTimestamp() });
+      return;
+    } catch (e) { if (slot === 5) throw e; }  // taken (or refused): try the next place
+  }
+}

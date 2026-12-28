@@ -1,5 +1,17 @@
 {
   "rules": {
+    "contact": {
+      "$uid": {
+        "$slot": {
+          ".write": "auth != null && auth.uid === $uid && $slot.matches(/^[1-5]$/) && !data.exists()",
+          ".validate": "newData.hasChildren(['message', 'at'])",
+          "message": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
+          "email": { ".validate": "newData.isString() && newData.val().length <= 100" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "lobby": {
       ".read": "auth != null",
       ".write": "auth != null",
