@@ -12,7 +12,7 @@ export const points = () => { try { return Number(localStorage.getItem('osechi-r
 // The higher you are, the less a win pays and the more a loss costs: 3000 is very strong.
 export function stakes(pt) {
   const t = Math.max(0, (pt - START) / 1000);
-  return { win: Math.max(1, Math.round(12 - 4 * t)), loss: Math.round(10 + 20 * t) };
+  return { win: Math.max(1, Math.round(40 - 32 * t)), loss: Math.round(10 + 40 * t) };
 }
 // how='online' is a match against strangers: one winner in four people, so a win pays double
 export function record(won, how, bonus = 0) {

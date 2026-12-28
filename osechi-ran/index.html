@@ -113,6 +113,8 @@
   #z-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 8px; max-height: 34vh; overflow-y: auto; }
   #z-list button { aspect-ratio: 1; padding: 0; border: 1px solid rgba(244,232,207,.3); font-size: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   #z-list button img { width: 74%; } #z-list button.none { color: #8d7a62; font-size: 18px; } #z-list button.on { outline: 2px solid #ff4a2a; }
+  .invite { display: block; margin: 4px auto; padding: 6px 14px; background: #06a94d; color: #fff; border: 0; border-radius: 6px; font-weight: 800; font-size: 14px; } .invite small { display: block; font-size: 10px; font-weight: 400; } .invite[hidden] { display: none; }
+  #purse { flex-basis: 100%; font-size: 12px; color: #ffd166; text-align: center; margin-top: 4px; }
   #rank .gift { font-size: 13px; color: #ffd166; }
   .mine { font-size: 12px; color: #e2b866; margin: 2px 0 8px; } .mine div { display: flex; justify-content: center; align-items: center; } .mine button { font-size: 26px; padding: 2px 20px; color: #f4e8cf; } .mine b { font-size: 24px; color: #f4e8cf; min-width: 5em; }
   #o-key { font-size: 18px; } #o-key b { display: block; font-size: 26px; letter-spacing: .04em; color: #ffd166; margin: 2px 0; } #o-key small { display: block; font-size: 11px; opacity: .8; }
@@ -235,6 +237,8 @@
       <button class="plain" id="online-open">ネット対戦</button>
       <button class="plain" id="gacha-open">ガチャ</button>
       <button class="plain" id="dex-open">図鑑</button>
+      <div id="purse"></div>
+      <button class="invite">LINEで招待して お年玉10枚<small>1月1日23:59まで</small></button>
       <div id="tests" hidden><button id="test-ebi">テスト：伊勢海老</button><button id="test-hashi">テスト：箸3人</button></div>
       <button id="to-top">タイトルにもどる</button>
     </div>
@@ -321,11 +325,12 @@
   <div id="gacha" class="layer" hidden>
     <div class="panel">
       <h2>正月ガチャ</h2>
-      <p>お年玉 <b id="g-coins"></b></p>
+      <p><b id="g-coins"></b>文　お年玉 <b id="g-tickets"></b>枚</p>
+      <button class="invite">LINEで招待して お年玉10枚<small>1月1日23:59まで・1回だけ</small></button>
       <small id="g-have"></small>
       <div id="g-result"></div>
-      <button class="red" id="g-draw">1回まわす（100）</button>
-      <button class="red" id="g-ten">10連（1000）</button>
+      <button class="red" id="g-draw">1回まわす</button>
+      <button class="red" id="g-ten">10連まわす</button>
       <button class="plain" id="g-close">もどる</button>
     </div>
   </div>

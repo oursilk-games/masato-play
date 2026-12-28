@@ -296,9 +296,9 @@ function showResult() {
   if (!ranked) { box.innerHTML = match.test ? 'テストの試合は、ランクが変わりません' : '友達との対戦は、ランクが変わりません'; return; }
   const humans = match.fighters.filter(f => f.human && !f.clone).length;
   const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', beaten ? 100 : 0);
-  const gift = beaten ? 50 : won ? 30 : 10;
-  G.earn(gift);
-  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（伊勢海老討伐）' : ''}</span><span class="gift">お年玉 +${gift}</span>${R.card(r.after)}`;
+  const pay = won || beaten ? G.WIN_PAY : 0;
+  G.earn(pay); showPurse();
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（伊勢海老討伐）' : ''}</span>${pay ? `<span class="gift">+${pay}文（${G.PRICE}文でガチャ1回・いま${G.mon()}文）</span>` : ''}${R.card(r.after)}`;
   resultText += `ランク「${R.rankName(r.after)}」`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   if (r.up > 0) { pop('昇格！'); A.win(); }
@@ -355,12 +355,12 @@ $('viewbtn').onclick = () => { $('viewbtn').blur(); follow3 = !follow3; try { lo
 const label = (kind, gold) => `${gold ? '金の' : ''}${S.KINDS[kind].name}`;
 function showGacha(got) {
   const rest = G.left();
-  $('g-coins').textContent = G.coins();
+  $('g-coins').textContent = G.mon(); $('g-tickets').textContent = G.tickets(); showPurse();
   $('g-have').textContent = `図鑑 ${G.owned().length}/${S.ORDER.length}　金 ${G.golds().length}`;
-  $('g-result').innerHTML = !got ? `1回${G.PRICE}。金色の姿は1/80（1.25％）で出ます。<br>${rest.length ? '全部そろうまで、同じ具は出ません。' : '全部そろいました。金色を狙えます（かぶりは20戻り）。'}<br>お年玉は、遊ぶともらえます。`
-    : got.length === 1 ? `<img src="${portrait(got[0].kind, got[0].gold)}" alt=""><b>${label(got[0].kind, got[0].gold)}</b>必殺「${S.KINDS[got[0].kind].special}」<br>${got[0].fresh || got[0].gold ? S.KINDS[got[0].kind].desc : 'かぶり。お年玉が20戻りました'}`
+  $('g-result').innerHTML = !got ? `${G.PRICE}文かお年玉1枚で1回。勝つと+${G.WIN_PAY}文。<br>金色の姿は1/80（1.25％）で出ます。<br>${rest.length ? '全部そろうまで、同じ具は出ません。' : '全部そろいました。金色を狙えます（かぶりは200文戻る）。'}`
+    : got.length === 1 ? `<img src="${portrait(got[0].kind, got[0].gold)}" alt=""><b>${label(got[0].kind, got[0].gold)}</b>必殺「${S.KINDS[got[0].kind].special}」<br>${got[0].fresh || got[0].gold ? S.KINDS[got[0].kind].desc : 'かぶり。200文戻りました'}`
     : `<ul>${got.map(x => `<li class="${x.gold ? 'gold' : x.fresh ? 'fresh' : ''}"><img src="${portrait(x.kind, x.gold)}" alt="">${label(x.kind, x.gold)}</li>`).join('')}</ul>`;
-  $('g-draw').disabled = G.coins() < G.PRICE; $('g-ten').disabled = G.coins() < G.PRICE * 10;
+  $('g-draw').disabled = G.turns() < 1; $('g-ten').disabled = G.turns() < 10;
 }
 function spin(times) {
   const got = G.draw(times); if (!got) return;
@@ -371,6 +371,18 @@ function spin(times) {
   showGacha(got);
   $('g-result').classList.remove('pop'); void $('g-result').offsetWidth; $('g-result').classList.add('pop');
 }
+// what is in the purse, and the invitation campaign while it lasts
+function showPurse() {
+  $('purse').textContent = `${G.PRICE}文でガチャ1回　いま${G.mon()}文・お年玉${G.tickets()}枚`;
+  for (const b of document.querySelectorAll('.invite')) b.hidden = !G.inviteOpen();
+}
+for (const b of document.querySelectorAll('.invite')) b.onclick = () => {
+  const url = location.origin + location.pathname;
+  window.open('https://line.me/R/share?text=' + encodeURIComponent(`おせちバトルロワイヤルで勝負しよう！ ${url}`), '_blank', 'noopener');
+  if (G.claimInvite()) { A.win(); flash(); }
+  showPurse(); if (!$('gacha').hidden) showGacha();
+};
+showPurse();
 $('gacha-open').onclick = () => { A.unlock(); showGacha(); $('gacha').hidden = false; };
 $('g-close').onclick = () => { $('gacha').hidden = true; toTitle(); };
 $('g-draw').onclick = () => spin(1);
@@ -417,7 +429,7 @@ async function unlockTests() {
   if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== TEST_HASH) return;
   try { localStorage.setItem('osechi-test', word); } catch { /* this visit only */ }
   $('tests').hidden = false;
-  if (G.coins() < 1000) G.earn(2000);  // so the owner can try ten turns
+  if (G.tickets() < 10) G.gift(20);  // so the owner can try ten turns
 }
 function testMatch(rig) {
   A.unlock(); A.taiko(); round = 1;
