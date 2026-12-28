@@ -34,7 +34,7 @@ async function connect() {
 const at = path => D.ref(db, path);
 const read = async path => (await D.get(at(path))).val();
 const code4 = () => 'O' + Array.from({ length: 3 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
-const profile = v => ({ kind: String(v.kind).slice(0, 11), pt: Number(v.pt) || 0, name: String(v.name || '').slice(0, 8) });
+const profile = v => ({ kind: String(v.kind).slice(0, 11), pt: Number(v.pt) || 0, name: String(v.name || '').slice(0, 8), gold: !!v.gold });
 
 // the whole offer or answer in one piece, so it takes a single write each way
 async function gathered(pc, description) {
@@ -258,12 +258,12 @@ class Guest extends Room {
   }
 }
 
-export async function create(kind, mode, pt, name = '') {
+export async function create(kind, mode, pt, name = '', gold = false) {
   await connect();
   for (let i = 0; i < 5; i++) {
     const code = code4();
     if (await read(`rooms/${code}/host`)) continue;
-    const room = new Host(code, mode, { uid, kind, pt, name });
+    const room = new Host(code, mode, { uid, kind, pt, name, gold });
     await D.set(at(room.path), room.record());
     room.guard(); room.open();
     return room;
@@ -271,7 +271,7 @@ export async function create(kind, mode, pt, name = '') {
   throw new Error('full');
 }
 
-export async function join(code, kind, pt, name = '') {
+export async function join(code, kind, pt, name = '', gold = false) {
   await connect();
   code = code.trim().toUpperCase();
   if (!/^[A-Z0-9]{4}$/.test(code)) throw new Error('none');
@@ -280,9 +280,9 @@ export async function join(code, kind, pt, name = '') {
   if (state !== 'wait') throw new Error('busy');
   for (let seat = 1; seat < 4; seat++) {
     if (await read(`rooms/${code}/taken/${seat}`)) continue;  // held by someone on a direct line
-    const got = await D.runTransaction(at(`rooms/${code}/seats/${seat}`), cur => (cur ? undefined : { uid, kind, pt, name }), { applyLocally: false });
+    const got = await D.runTransaction(at(`rooms/${code}/seats/${seat}`), cur => (cur ? undefined : { uid, kind, pt, name, gold }), { applyLocally: false });
     if (!got.committed) continue;
-    const room = new Guest(code, seat, { uid, kind, pt, name });
+    const room = new Guest(code, seat, { uid, kind, pt, name, gold });
     await D.remove(at(`${room.path}/input/${seat}`)).catch(() => {});
     room.guard();
     room.reach().catch(e => console.warn(e));
@@ -292,12 +292,12 @@ export async function join(code, kind, pt, name = '') {
 }
 
 // strangers: join whoever is waiting, otherwise open a room and wait to be found
-export async function random(kind, pt, name = '') {
+export async function random(kind, pt, name = '', gold = false) {
   await connect();
   const fresh = l => l && l.code && Date.now() - l.at < LOBBY_FRESH;
   const open = await read('lobby');
-  if (fresh(open)) try { return await join(open.code, kind, pt, name); } catch { /* it filled up or left */ }
-  const room = await create(kind, 'random', pt, name);
+  if (fresh(open)) try { return await join(open.code, kind, pt, name, gold); } catch { /* it filled up or left */ }
+  const room = await create(kind, 'random', pt, name, gold);
   let other = null;
   const stale = open?.code;
   const claim = await D.runTransaction(at('lobby'), cur => {
@@ -305,7 +305,7 @@ export async function random(kind, pt, name = '') {
     return { code: room.code, at: Date.now() };
   }, { applyLocally: false });
   if (!claim.committed && other) {
-    try { const joined = await join(other, kind, pt, name); await room.leave(); return joined; } catch { /* stay in our own */ }
+    try { const joined = await join(other, kind, pt, name, gold); await room.leave(); return joined; } catch { /* stay in our own */ }
   }
   D.onDisconnect(at('lobby')).remove();
   return room;

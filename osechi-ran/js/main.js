@@ -1,5 +1,5 @@
 // Screens, input and the frame loop.
-import { createScene, makeFighter } from './scene.js';
+import { createScene, makeFighter, portrait } from './scene.js';
 import * as S from './sim.js';
 import * as G from './gacha.js';
 import * as A from './audio.js';
@@ -51,8 +51,9 @@ const spare = {};
 function syncMeshes() {
   while (meshes.length < match.fighters.length) {
     const f = match.fighters[meshes.length];
-    const key = f.kind + (f.isPlayer ? '*' : '');
-    const m = spare[key]?.pop() || makeFighter(f.kind, f.isPlayer);
+    const gold = !!match.golds?.[f.owner];
+    const key = f.kind + (f.isPlayer ? '*' : '') + (gold ? '+' : '');
+    const m = spare[key]?.pop() || makeFighter(f.kind, f.isPlayer, gold);
     m.userData.key = key; m.visible = true; m.scale.setScalar(1); m.position.set(f.x, 0, f.z); m.rotation.set(0, 0, 0);
     if (f.clone) m.scale.setScalar(0.68);
     world.scene.add(m); meshes.push(m);
@@ -68,6 +69,7 @@ function newMatch(made) {
   for (const t of nameTags.splice(0)) t.removeFromParent();
   meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; m.userData.grabbed = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
   match = made || S.createMatch(S.ORDER[pick], round, Math.random, null, S.levelFor(streak.get()));
+  if (!made) match.golds = [G.isGold(S.ORDER[pick])];
   match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
@@ -284,7 +286,7 @@ function showResult() {
   if (photo) { img.style.animation = 'none'; void img.offsetWidth; img.style.animation = ''; }
   $('result').classList.toggle('photo', photo);
   $('result').classList.toggle('served', !won);
-  world.plate(won ? null : me().kind);
+  world.plate(won ? null : me().kind, !!match.golds?.[me().owner]);
   if (!won && match.online) $('story').textContent = `${mine}は、無言で食べられました。`;
   $('alarm').hidden = $('raid').hidden = true;
   // friends' rooms don't move the rank, or two friends could trade wins up the ladder
@@ -349,21 +351,48 @@ let follow3 = false; try { follow3 = localStorage.getItem('osechi-view') === 'fo
 const showView = () => { $('viewbtn').textContent = follow3 ? '視点：三人称' : '視点：上から'; };
 showView();
 $('viewbtn').onclick = () => { $('viewbtn').blur(); follow3 = !follow3; try { localStorage.setItem('osechi-view', follow3 ? 'follow' : 'top'); } catch { /* private mode */ } showView(); };
-// the capsule toy
+// the capsule toy and the picture book
+const label = (kind, gold) => `${gold ? '金の' : ''}${S.KINDS[kind].name}`;
 function showGacha(got) {
-  const have = G.owned(), rest = G.left();
+  const rest = G.left();
   $('g-coins').textContent = G.coins();
-  $('g-list').innerHTML = G.EXTRA.map(k => `<li class="${have.includes(k) ? 'got' : ''}${k === got ? ' new' : ''}">${have.includes(k) ? S.KINDS[k].name : '？'}</li>`).join('');
-  $('g-result').innerHTML = got ? `<b>${S.KINDS[got].name}</b>必殺「${S.KINDS[got].special}」<br>${S.KINDS[got].desc}` : rest.length ? `${G.PRICE}で1回。同じものは出ません。<br>お年玉は、遊ぶともらえます。` : '全部そろいました！';
-  $('g-draw').disabled = !rest.length || G.coins() < G.PRICE;
+  $('g-have').textContent = `図鑑 ${G.owned().length}/${S.ORDER.length}　金 ${G.golds().length}`;
+  $('g-result').innerHTML = !got ? `1回${G.PRICE}。金色の姿は1/80（1.25％）で出ます。<br>${rest.length ? '全部そろうまで、同じ具は出ません。' : '全部そろいました。金色を狙えます（かぶりは20戻り）。'}<br>お年玉は、遊ぶともらえます。`
+    : got.length === 1 ? `<img src="${portrait(got[0].kind, got[0].gold)}" alt=""><b>${label(got[0].kind, got[0].gold)}</b>必殺「${S.KINDS[got[0].kind].special}」<br>${got[0].fresh || got[0].gold ? S.KINDS[got[0].kind].desc : 'かぶり。お年玉が20戻りました'}`
+    : `<ul>${got.map(x => `<li class="${x.gold ? 'gold' : x.fresh ? 'fresh' : ''}"><img src="${portrait(x.kind, x.gold)}" alt="">${label(x.kind, x.gold)}</li>`).join('')}</ul>`;
+  $('g-draw').disabled = G.coins() < G.PRICE; $('g-ten').disabled = G.coins() < G.PRICE * 10;
+}
+function spin(times) {
+  const got = G.draw(times); if (!got) return;
+  A.taiko(1); A.win();
+  const best = got.find(x => x.gold) || got.find(x => x.fresh);
+  if (best) pick = S.ORDER.indexOf(best.kind);
+  if (got.some(x => x.gold)) flash();
+  showGacha(got);
+  $('g-result').classList.remove('pop'); void $('g-result').offsetWidth; $('g-result').classList.add('pop');
 }
 $('gacha-open').onclick = () => { A.unlock(); showGacha(); $('gacha').hidden = false; };
 $('g-close').onclick = () => { $('gacha').hidden = true; toTitle(); };
-$('g-draw').onclick = () => {
-  const got = G.draw(); if (!got) return;
-  A.taiko(1); A.win(); pick = S.ORDER.indexOf(got); showGacha(got);
-  $('g-result').classList.remove('pop'); void $('g-result').offsetWidth; $('g-result').classList.add('pop');
-};
+$('g-draw').onclick = () => spin(1);
+$('g-ten').onclick = () => spin(10);
+function showDex(sel = S.ORDER[pick]) {
+  const have = G.owned(), k = S.KINDS[sel], mine = have.includes(sel), gold = G.isGold(sel);
+  $('z-count').textContent = `${have.length}/${S.ORDER.length}　金 ${G.golds().length}`;
+  $('z-one').innerHTML = mine ? `<img src="${portrait(sel, gold)}" alt=""><b>${label(sel, gold)}</b>ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}` : '<b>？？？</b>まだ持っていません。ガチャで出ます。';
+  $('z-use').hidden = !mine;
+  $('z-use').onclick = () => { pick = S.ORDER.indexOf(sel); $('dex').hidden = true; toTitle(); };
+  if (!$('z-list').childElementCount) S.ORDER.forEach(kind => {
+    const b = document.createElement('button'); b.dataset.kind = kind; b.onclick = () => showDex(kind); $('z-list').appendChild(b);
+  });
+  for (const b of $('z-list').children) {
+    const kind = b.dataset.kind, got = have.includes(kind), shine = G.isGold(kind);
+    b.className = `${got ? '' : 'none'}${shine ? ' gold' : ''}${kind === sel ? ' on' : ''}`;
+    const want = got ? kind + (shine ? '*' : '') : '';
+    if (b.dataset.shows !== want) { b.dataset.shows = want; b.innerHTML = got ? `<img src="${portrait(kind, shine)}" alt=""><span>${S.KINDS[kind].name}</span>` : '<span>？</span>'; }
+  }
+}
+$('dex-open').onclick = () => { A.unlock(); $('dex').hidden = false; showDex(); };
+$('z-close').onclick = () => { $('dex').hidden = true; };
 const turn = d => { A.unlock(); stepPick(d); A.taiko(0.4); toTitle(); };
 $('best').onclick = () => { A.unlock(); $('ladder-list').innerHTML = R.ladder(R.points()); $('ladder').hidden = false; };
 $('ladder').onclick = () => { $('ladder').hidden = true; };
@@ -388,6 +417,7 @@ async function unlockTests() {
   if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== TEST_HASH) return;
   try { localStorage.setItem('osechi-test', word); } catch { /* this visit only */ }
   $('tests').hidden = false;
+  if (G.coins() < 1000) G.earn(2000);  // so the owner can try ten turns
 }
 function testMatch(rig) {
   A.unlock(); A.taiko(); round = 1;
@@ -431,7 +461,7 @@ async function enter(how, code) {
   try {
     net ||= await import('./net.js');
     const kind = S.ORDER[pick], pt = R.points();
-    const r = how === 'create' ? await net.create(kind, 'friend', pt, nick) : how === 'join' ? await net.join(code, kind, pt, nick) : await net.random(kind, pt, nick);
+    const r = how === 'create' ? await net.create(kind, 'friend', pt, nick, G.isGold(kind)) : how === 'join' ? await net.join(code, kind, pt, nick, G.isGold(kind)) : await net.random(kind, pt, nick, G.isGold(kind));
     if (phase !== 'online') { r.leave(); return; }
     attach(r);
   } catch (e) {
@@ -481,10 +511,10 @@ function hostLoop(r) {
     const humans = [0, 1, 2, 3].map(i => !!seats[i]);
     const kinds = [0, 1, 2, 3].map(i => (S.KINDS[seats[i]?.kind] ? seats[i].kind : spare.pop()));
     const n = Date.now();
-    const names = [0, 1, 2, 3].map(i => clean(seats[i]?.name));
+    const names = [0, 1, 2, 3].map(i => clean(seats[i]?.name)), golds = [0, 1, 2, 3].map(i => !!seats[i]?.gold);
     r.closeLobby();
     r.set('input', null);
-    heardInput = []; seq = 0; feed = { n, kinds, humans, names, ev: [] };
+    heardInput = []; seq = 0; feed = { n, kinds, humans, names, golds, ev: [] };
     startMatch(feed);
     r.set('snap', JSON.stringify(snapshot()));
     r.set('state', 'play'); roomState = 'play';
@@ -539,7 +569,7 @@ const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'heat', 'gauge', 'dash', 'gu
 const round2 = v => Math.round(v * 100) / 100;
 function snapshot() {
   return {
-    n: feed.n, kinds: feed.kinds, humans: feed.humans, names: feed.names, ev: feed.ev.map(x => [x.i, x.e]),
+    n: feed.n, kinds: feed.kinds, humans: feed.humans, names: feed.names, golds: feed.golds, ev: feed.ev.map(x => [x.i, x.e]),
     time: round2(match.time), over: match.over, winner: match.winner ? match.winner.id : -1,
     f: match.fighters.map(f => [f.kind, f.owner, +f.clone, +f.alive, +f.human, ...FIELDS.map(k => round2(f[k]))]),
     shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
@@ -552,7 +582,7 @@ function snapshot() {
 
 function startMatch(game) {
   round = 1; roomState = 'play';
-  phase = 'ready'; newMatch(S.createOnline(game.kinds, game.humans)); show('hud'); $('keys').hidden = !isPC;
+  phase = 'ready'; const made = S.createOnline(game.kinds, game.humans); made.golds = (game.golds || []).map(Boolean); newMatch(made); show('hud'); $('keys').hidden = !isPC;
   tally = { hits: 0, big: 0 }; outbox = [];
   $('pad').hidden = false;
   $('hint').innerHTML = 'スティックで体当たり<br>直前にグッと倒すと会心'; $('hint').hidden = false;
@@ -605,7 +635,7 @@ function againOnline() {
   if (roomMode === 'random') { openOnline(); enter('random'); return; }
   phase = 'online'; show('online'); $('keys').hidden = true;
   $('o-menu').hidden = $('o-enter').hidden = true; $('o-room').hidden = false;
-  room.update({ kind: S.ORDER[pick], pt: R.points() });
+  room.update({ kind: S.ORDER[pick], pt: R.points(), gold: G.isGold(S.ORDER[pick]) });
   if (room.host) { room.set('state', 'wait'); roomState = 'wait'; }
   showRoom();
   if (!room.host && roomState !== 'wait') note('部屋を作った人を待っています');
@@ -642,7 +672,7 @@ $('o-nick').oninput = () => {
 };
 const swap = d => {
   stepPick(d); A.taiko(0.4);
-  room?.update({ kind: S.ORDER[pick] }); showRoom();
+  room?.update({ kind: S.ORDER[pick], gold: G.isGold(S.ORDER[pick]) }); showRoom();
 };
 $('o-prev').onclick = () => swap(-1);
 $('o-next').onclick = () => swap(1);

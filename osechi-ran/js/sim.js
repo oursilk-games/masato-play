@@ -61,10 +61,20 @@ export const KINDS = {
   // seasonal dishes, won from the capsule toy
   kagami:    { name: '鏡餅',     special: '鏡開きの大震撼', luck: '円満',     color: '#ffe9c0', desc: '高く跳んで落ち、そのまま大きくなる', r: 0.74, mass: 1.85, seek: 2.4 },
   shiruko:   { name: 'おしるこ', special: '湯けむりの大波', luck: 'ほっこり', color: '#e0705a', desc: '周りを弾いて、熱々の粒を飛ばす',     r: 0.70, mass: 1.50, seek: 2.5 },
-  sakura:    { name: '桜餅',     special: '花吹雪の渦',     luck: '出会い',   color: '#ff9ac2', desc: '花びらで引き寄せて、吹き飛ばす',     r: 0.66, mass: 1.30, seek: 2.8 },
-  kakigori:  { name: 'かき氷',   special: '頭きーんの吹雪', luck: '涼やか',   color: '#8fd8ff', desc: '近くの相手を凍らせて、動きを止める', r: 0.68, mass: 1.30, seek: 2.8 },
-  tsukimi:   { name: '月見団子', special: '十五夜の分身',   luck: '実り',     color: '#fff3b0', desc: '団子が三つ。ぶつかるとはじける',     r: 0.68, mass: 1.60, seek: 2.6 },
+  sakura:    { name: '花びら餅', special: '初釜の花吹雪',   luck: 'ご縁',     color: '#ff9ac2', desc: '花びらで引き寄せて、吹き飛ばす',     r: 0.66, mass: 1.30, seek: 2.8 },
+  oden:      { name: 'おでん',   special: '熱々の三連串',   luck: 'ぬくもり', color: '#e8a63a', desc: '熱々のまま、三回続けて突き刺さる',   r: 0.72, mass: 1.45, seek: 2.8, like: ['gomame'] },
+  tsukimi:   { name: '金柑',     special: '金運の三つ子',   luck: '金冠',     color: '#ffa21f', desc: '三つに分かれて、ぶつかるとはじける', r: 0.68, mass: 1.60, seek: 2.6 },
   ehou:      { name: '恵方巻',   special: '恵方の一本道',   luck: '福招き',   color: '#7ad06a', desc: '速く、長く、まっすぐ突き抜ける',     r: 0.70, mass: 1.55, seek: 3.0 },
+  ozoni:     { name: 'お雑煮',     special: 'お餅の足止め',   luck: '家族団らん', color: '#f3e3b5', desc: '伸びる餅で、近くの相手を動けなくする', r: 0.70, mass: 1.45, seek: 2.6, like: ['freeze'] },
+  soba:      { name: '年越しそば', special: '細く長くの一筋', luck: '長寿延命',   color: '#c9a878', desc: '一直線に突っ込んで、大盛りになる',     r: 0.70, mass: 1.40, seek: 2.8, like: ['ehou', 'datemaki'] },
+  nanakusa:  { name: '七草がゆ',   special: '七草の大回し',   luck: '無病息災',   color: '#a8d86a', desc: '引き寄せながら、どっしり踏ん張る',     r: 0.72, mass: 1.55, seek: 2.4, like: ['konbu', 'kamaboko'] },
+  mikan:     { name: 'みかん',     special: 'こたつの総出',   luck: '子宝',       color: '#ff8a12', desc: '小みかんを出し、自分も突っ込む',       r: 0.66, mass: 1.35, seek: 2.9, like: ['tsukimi', 'ebi'] },
+  kuwai:     { name: 'くわい',     special: '芽が出る大跳躍', luck: '立身出世',   color: '#8fb0c8', desc: '高く跳んで落ち、重くなる',             r: 0.68, mass: 1.50, seek: 2.6, like: ['kinton', 'kamaboko'] },
+  chorogi:   { name: 'ちょろぎ',   special: '長老喜の早回り', luck: '長生き',     color: '#ff5a6e', desc: '裏に回り込んで、粒を撃つ',             r: 0.62, mass: 1.20, seek: 3.2, like: ['namasu', 'kazunoko'] },
+  nishiki:   { name: '錦たまご',   special: '金銀の祝砲',     luck: '財宝',       color: '#ffe266', desc: '特大の玉を撃ち、周りも弾く',           r: 0.70, mass: 1.50, seek: 2.4, like: ['kamaboko', 'tai'] },
+  hamaguri:  { name: '蛤',         special: '貝合わせの守り', luck: '良縁',       color: '#d9b8a0', desc: '固く閉じて、周りに粒を飛ばす',         r: 0.68, mass: 1.75, seek: 2.3, like: ['shiruko', 'kamaboko'] },
+  buri:      { name: '鰤',         special: '出世の大うねり', luck: '出世',       color: '#7a9ad8', desc: '跳ねて落ち、また突っ込む構えで太る',   r: 0.74, mass: 1.70, seek: 2.6, like: ['datemaki', 'kinton'] },
+  awabi:     { name: 'あわび',     special: '不老の大渦',     luck: '不老長寿',   color: '#6fe0c8', desc: '引き寄せて、頭上に雷を落とす',         r: 0.72, mass: 1.60, seek: 2.4, like: ['konbu', 'renkon'] },
 };
 export const ORDER = Object.keys(KINDS);
 
@@ -150,13 +160,10 @@ function lunge(m, f, speed, time) {
   f.vx = dx / d * speed; f.vz = dz / d * speed; f.dash = time;
 }
 
-export function useSpecial(m, f) {
-  if (!f.alive || f.clone || f.gauge < 100 || f.y > 0.05 || m.over) return false;
-  f.gauge = 0;
-  hurt(m, 14);
-  if (f.kind === 'ebi') {
+function perform(m, f, how) {
+  if (how === 'ebi') {
     lunge(m, f, 16, 0.7);
-  } else if (f.kind === 'kuromame') {
+  } else if (how === 'kuromame') {
     for (let i = 0; i < 4; i++) {
       const a = i / 4 * Math.PI * 2 + m.rand();
       m.fighters.push({
@@ -165,53 +172,53 @@ export function useSpecial(m, f) {
         seek: 7, life: 8, dash: 0, guard: 0, big: 0, bonk: 0, slam: false,
       });
     }
-  } else if (f.kind === 'kamaboko') {
+  } else if (how === 'kamaboko') {
     blast(m, f.x, f.z, f.owner, 2.4, 15); f.guard = 2.4; f.anchor = 2.4;
-  } else if (f.kind === 'datemaki') {
+  } else if (how === 'datemaki') {
     blast(m, f.x, f.z, f.owner, 2.0, 14); f.big = 4;
-  } else if (f.kind === 'gomame') {
+  } else if (how === 'gomame') {
     f.combo = 3; f.comboWait = 0;
-  } else if (f.kind === 'kinton') {
+  } else if (how === 'kinton') {
     // leap over the box and come down on the nearest rival
     const foe = nearestEnemy(m, f), air = 0.95;
     f.slam = true; f.guard = 1.6; f.y = 0.06; f.vy = 11.4;
     if (foe) { f.vx = (foe.x - f.x) / air * 1.1; f.vz = (foe.z - f.z) / air * 1.1; }
-  } else if (f.kind === 'kazunoko') {
+  } else if (how === 'kazunoko') {
     f.volley = 2; f.volleyWait = 0; f.guard = 1.4;
-  } else if (f.kind === 'tai') {
+  } else if (how === 'tai') {
     f.guard = 1;
     for (const o of m.fighters) {
       if (!o.alive || o.clone || o.owner === f.owner) continue;
       const a = Math.atan2(o.z - f.z, o.x - f.x);
       m.shots.push({ x: f.x, z: f.z, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, owner: f.owner, life: 1.4, power: 32, size: 2.6 });
     }
-  } else if (f.kind === 'renkon') {
+  } else if (how === 'renkon') {
     f.guard = 1;
     for (const o of m.fighters) if (o.alive && !o.clone && o.owner !== f.owner) m.bolts.push({ x: o.x, z: o.z, t: 0.6, owner: f.owner, target: o });
-  } else if (f.kind === 'yatsu') {
+  } else if (how === 'yatsu') {
     blast(m, f.x, f.z, f.owner, 2.0, 14); f.giant = 4.5;
-  } else if (f.kind === 'namasu') {
+  } else if (how === 'namasu') {
     f.blink = 1; f.blinkWait = 0; f.guard = 0.6;
-  } else if (f.kind === 'konbu' || f.kind === 'sakura') {
+  } else if (how === 'konbu' || how === 'sakura') {
     f.vortex = 1.3; f.guard = 1.3;
-  } else if (f.kind === 'kagami') {
+  } else if (how === 'kagami') {
     const foe = nearestEnemy(m, f), air = 0.95;
     f.slam = true; f.guard = 1.6; f.big = 4.5; f.y = 0.06; f.vy = 11.4;
     if (foe) { f.vx = (foe.x - f.x) / air * 1.1; f.vz = (foe.z - f.z) / air * 1.1; }
-  } else if (f.kind === 'shiruko') {
+  } else if (how === 'shiruko') {
     blast(m, f.x, f.z, f.owner, 2.4, 17); f.guard = 1;
     for (let i = 0; i < 14; i++) {
       const a = i / 14 * Math.PI * 2;
       m.shots.push({ x: f.x, z: f.z, vx: Math.cos(a) * 8, vz: Math.sin(a) * 8, owner: f.owner, life: 1.1 });
     }
-  } else if (f.kind === 'kakigori') {
+  } else if (how === 'freeze') {
     f.guard = 1.2;
     if (!raid(m)) for (const o of m.fighters) {
-      if (!o.alive || o.owner === f.owner || len(o.x - f.x, o.z - f.z) > 4.6) continue;
+      if (!o.alive || o.owner === f.owner || len(o.x - f.x, o.z - f.z) > 4) continue;
       o.frozen = 2.2; o.vx *= 0.2; o.vz *= 0.2; o.dash = 0; o.combo = 0;
       m.events.push({ type: 'freeze', x: o.x, z: o.z });
     }
-  } else if (f.kind === 'tsukimi') {
+  } else if (how === 'tsukimi') {
     for (let i = 0; i < 3; i++) {
       const a = i / 3 * Math.PI * 2 + m.rand();
       m.fighters.push({
@@ -219,9 +226,16 @@ export function useSpecial(m, f) {
         r: 0.45, mass: 0.8, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0, seek: 7, life: 8, dash: 0, guard: 0, big: 0, frozen: 0, slam: false,
       });
     }
-  } else if (f.kind === 'ehou') {
+  } else if (how === 'ehou') {
     lunge(m, f, 20, 0.9); f.guard = 0.9;
   }
+}
+export function useSpecial(m, f) {
+  if (!f.alive || f.clone || f.gauge < 100 || f.y > 0.05 || m.over) return false;
+  f.gauge = 0;
+  hurt(m, 14);
+  // the seasonal dishes are made of one or two of these moves
+  for (const how of KINDS[f.kind].like || [f.kind]) perform(m, f, how);
   m.events.push({ type: 'special', f, x: f.x, z: f.z });
   return true;
 }
