@@ -62,11 +62,11 @@
   #boostbar { background: linear-gradient(90deg, #ffb347, #ff3a1c) !important; }
   #boost { display: inline-block; margin-left: 10px; font-size: 32px; font-weight: 800; line-height: 1.1; color: #ffb347; }
   #hint { position: absolute; left: 0; right: 0; bottom: calc(2.5% + 236px); text-align: center; font-size: 16px; text-shadow: 0 2px 4px #000; }
-  #intro { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 20px; background: rgba(8,3,1,.94); pointer-events: auto; z-index: 3; }
-  #intro h2 { font-size: 38px; letter-spacing: .1em; color: #ffd166; margin: 0 0 8px; }
-  #intro p { font-size: 19px; line-height: 1.9; margin: 4px 0; letter-spacing: .08em; }
-  #intro em { font-style: normal; font-weight: 800; font-size: 21px; }
-  #intro ul { list-style: none; margin: 14px 0; padding: 12px 22px; border-block: 1px solid rgba(226,184,102,.6); font-size: 15px; line-height: 2; }
+  #intro { display: flex; flex-direction: column; align-items: center; justify-content: safe center; overflow-y: auto; text-align: center; gap: 6px; padding: 20px; background: rgba(8,3,1,.94); pointer-events: auto; z-index: 3; }
+  #intro h2 { line-height: 1.35; font-size: min(34px, 5vh); letter-spacing: .1em; color: #ffd166; margin: 0 0 8px; }
+  #intro p { font-size: min(17px, 2.5vh); line-height: 1.7; margin: 4px 0; letter-spacing: .08em; }
+  #intro em { font-style: normal; font-weight: 800; font-size: 1.2em; }
+  #intro ul { list-style: none; margin: 1.2vh 0; padding: 1vh 22px; border-block: 1px solid rgba(226,184,102,.6); font-size: min(15px, 2.2vh); line-height: 1.8; }
   #intro ul b { color: #e2b866; }
   #result { background: rgba(8,3,1,.84); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; pointer-events: auto; }
   #verdict { font-size: 84px; font-weight: 800; line-height: 1.1; }
@@ -229,10 +229,11 @@
   </div>
 
   <div id="intro" class="layer" hidden>
-    <h2>お重は、戦場。</h2>
-    <p>おせちが、ベーゴマのように<br>回り、ぶつかり合う。</p>
-    <p>必殺技で、相手を<br>場外へ叩き出せ。</p>
-    <p><em>最後に残る一品が、勝者。</em></p>
+    <h2>「うまいね」が、<br>ほしい。</h2>
+    <p>年末から手間をかけた、おせち。<br>なのに、無言で食べられる。</p>
+    <p>冗談じゃない。</p>
+    <p>ベーゴマのようにぶつかり、<br>必殺技で相手を場外へ叩き出せ。</p>
+    <p><em>最後の一品だけが、<br>その一言をもらえる。</em></p>
     <ul><li><b>スティック</b>で動く</li><li><b>画面を連打</b>で加速</li><li><b>丸いボタン</b>で必殺技</li></ul>
     <button class="red" id="intro-ok">心得た</button>
   </div>

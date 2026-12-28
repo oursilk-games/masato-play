@@ -224,19 +224,19 @@ function showResult() {
     won ? A.win() : A.lose();
     $('verdict').textContent = won ? '勝' : '敗';
     const w = match.winner;
-    $('story').textContent = won ? `${mine}、今年の主役。` : w ? `勝者は、${S.KINDS[w.kind].name}${w.human ? '' : '（CPU）'}。` : '勝ち残ったのは、CPUのおせちたち。';
+    $('story').textContent = won ? `「これ、うまいね。」\n言われたのは、${mine}。` : w ? `勝者は、${S.KINDS[w.kind].name}${w.human ? '' : '（CPU）'}。` : '勝ち残ったのは、CPUのおせちたち。';
     $('again').textContent = roomMode === 'random' ? '次の相手を探す' : '同じ部屋でもう一番';
   } else if (won) {
     A.win();
     if (!match.test && !beaten && round > store.get()) store.set(round);
     $('verdict').textContent = `${round}連勝`;
-    $('story').textContent = `${mine}、今年の主役。\n${round >= 3 ? '親戚一同が、こちらを見ている。' : 'だが、お重はまだ荒れている。'}`;
+    $('story').textContent = `「これ、うまいね。」\n${round >= 3 ? '親戚一同も、うなずいている。' : 'だが、お重はまだ荒れている。'}`;
     $('again').textContent = '次の番へ';
   } else {
     A.lose();
     $('verdict').textContent = '敗';
     const f = me();
-    $('story').textContent = `${mine}は、お皿へ。\n今年も、おいしくいただきます。`;
+    $('story').textContent = `${mine}は、無言で食べられました。\nテレビの音だけが、聞こえる。`;
     $('again').textContent = 'もう一番';
   }
   $('stats').textContent = match.online ? `激突 ${tally.hits}回` : `激突 ${tally.hits}回　大激突 ${tally.big}回　最高 ${store.get()}連勝`;
@@ -245,7 +245,7 @@ function showResult() {
   $('copy').textContent = '結果をコピー';
   if (beaten) {
     $('verdict').textContent = '討伐';
-    $('story').textContent = `伊勢海老を討ち取った。\n今夜のごちそうは、全員のもの。`;
+    $('story').textContent = `生まれつきの主役を、討ち取った。\n今年の「うまいね」は、全員のもの。`;
   }
   match.won = won;
   // a loser's dish is served up, close and appetising
@@ -257,7 +257,7 @@ function showResult() {
   $('result').classList.toggle('photo', photo);
   $('result').classList.toggle('served', !won);
   world.plate(won ? null : me().kind);
-  if (!won && match.online) $('story').textContent = `${mine}は、お皿へ。`;
+  if (!won && match.online) $('story').textContent = `${mine}は、無言で食べられました。`;
   $('alarm').hidden = $('raid').hidden = true;
   // friends' rooms don't move the rank, or two friends could trade wins up the ladder
   // beating the lobster is a team effort, so everyone is paid for it, friends' rooms too
