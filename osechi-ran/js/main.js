@@ -1,6 +1,7 @@
 // Screens, input and the frame loop.
 import { createScene, makeFighter } from './scene.js';
 import * as S from './sim.js';
+import * as G from './gacha.js';
 import * as A from './audio.js';
 import * as R from './rank.js';
 import { renderFeast } from './feast.js';
@@ -204,6 +205,8 @@ function handle(e) {
   } else if (e.type === 'mochi-get') {
     A.special(); world.fx('pillar', e.x, e.z, '#ffd21f', 1.6); world.burst(e.x, 0.5, e.z, 90, 9, '#ffe27a');
     if (e.f === me()) pop(e.gift === 'big' ? '巨大化！' : '必殺、満タン！');
+  } else if (e.type === 'freeze') {
+    A.whoosh(); world.fx('ring', e.x, e.z, '#bfeaff', 1.3); world.burst(e.x, 0.5, e.z, 50, 4, '#dff6ff');
   } else if (e.type === 'miss') {
     A.taiko(0.6); world.shake(0.25);
   } else if (e.type === 'vanish') {
@@ -285,7 +288,9 @@ function showResult() {
   if (!ranked) { box.innerHTML = match.test ? 'テストの試合は、ランクが変わりません' : '友達との対戦は、ランクが変わりません'; return; }
   const humans = match.fighters.filter(f => f.human && !f.clone).length;
   const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', beaten ? 100 : 0);
-  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（伊勢海老討伐）' : ''}</span>${R.card(r.after)}`;
+  const gift = beaten ? 50 : won ? 30 : 10;
+  G.earn(gift);
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（伊勢海老討伐）' : ''}</span><span class="gift">お年玉 +${gift}</span>${R.card(r.after)}`;
   resultText += `ランク「${R.rankName(r.after)}」`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   if (r.up > 0) { pop('昇格！'); A.win(); }
@@ -315,7 +320,8 @@ addEventListener('keyup', e => { if (held.delete(e.code)) keyLean(); });
 addEventListener('blur', () => { held.clear(); finger = null; lean(0, 0); });
 // hand the tilt to the dish
 function steer() {
-  const f = me(), w = tilt;  // the camera holds still, so screen and box directions agree
+  const f = me(), a = follow3 ? world.heading() : 0, [x, y] = tilt;
+  const w = [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)];  // screen to box
   if (!match.online || room.host) return S.move(f, w[0], w[1]);
   const now = performance.now(), sx = round2(w[0]), sy = round2(w[1]), key = `${sx},${sy}`;
   if (key === sentTilt || now < nextSend) return;
@@ -331,7 +337,28 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyK' || e.code === 'KeyE' || e.code === 'Space' || e.code === 'ShiftLeft') special();
 });
-const turn = d => { A.unlock(); pick = (pick + d + S.ORDER.length) % S.ORDER.length; A.taiko(0.4); toTitle(); };
+// the next dish you own, going left or right
+const stepPick = d => { const have = G.owned(); do { pick = (pick + d + S.ORDER.length) % S.ORDER.length; } while (!have.includes(S.ORDER[pick])); };
+let follow3 = false; try { follow3 = localStorage.getItem('osechi-view') === 'follow'; } catch { /* private mode */ }
+const showView = () => { $('viewbtn').textContent = follow3 ? '視点：三人称' : '視点：上から'; };
+showView();
+$('viewbtn').onclick = () => { $('viewbtn').blur(); follow3 = !follow3; try { localStorage.setItem('osechi-view', follow3 ? 'follow' : 'top'); } catch { /* private mode */ } showView(); };
+// the capsule toy
+function showGacha(got) {
+  const have = G.owned(), rest = G.left();
+  $('g-coins').textContent = G.coins();
+  $('g-list').innerHTML = G.EXTRA.map(k => `<li class="${have.includes(k) ? 'got' : ''}${k === got ? ' new' : ''}">${have.includes(k) ? S.KINDS[k].name : '？'}</li>`).join('');
+  $('g-result').innerHTML = got ? `<b>${S.KINDS[got].name}</b>必殺「${S.KINDS[got].special}」<br>${S.KINDS[got].desc}` : rest.length ? `${G.PRICE}で1回。同じものは出ません。<br>お年玉は、遊ぶともらえます。` : '全部そろいました！';
+  $('g-draw').disabled = !rest.length || G.coins() < G.PRICE;
+}
+$('gacha-open').onclick = () => { A.unlock(); showGacha(); $('gacha').hidden = false; };
+$('g-close').onclick = () => { $('gacha').hidden = true; toTitle(); };
+$('g-draw').onclick = () => {
+  const got = G.draw(); if (!got) return;
+  A.taiko(1); A.win(); pick = S.ORDER.indexOf(got); showGacha(got);
+  $('g-result').classList.remove('pop'); void $('g-result').offsetWidth; $('g-result').classList.add('pop');
+};
+const turn = d => { A.unlock(); stepPick(d); A.taiko(0.4); toTitle(); };
 $('best').onclick = () => { A.unlock(); $('ladder-list').innerHTML = R.ladder(R.points()); $('ladder').hidden = false; };
 $('ladder').onclick = () => { $('ladder').hidden = true; };
 // Browsers only allow sound after a tap: any first tap starts the menu music.
@@ -502,7 +529,7 @@ function hostLoop(r) {
     if (!wasOver) r.set('snap', JSON.stringify(snapshot()));
   }, 33));
 }
-const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'heat', 'gauge', 'dash', 'guard', 'big', 'giant', 'vortex', 'combo'];
+const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'heat', 'gauge', 'dash', 'guard', 'big', 'giant', 'vortex', 'combo', 'frozen'];
 const round2 = v => Math.round(v * 100) / 100;
 function snapshot() {
   return {
@@ -589,7 +616,7 @@ function showWord() {
   [...$('o-slots').children].forEach((slot, i) => { slot.textContent = word[i] ? dishOf(word[i]).name : '？'; });
   $('o-join').disabled = word.length < 3;
 }
-S.ORDER.forEach((kind, i) => {
+S.ORDER.slice(0, LETTERS.length).forEach((kind, i) => {
   const b = document.createElement('button');
   b.textContent = S.KINDS[kind].name; b.style.borderColor = S.KINDS[kind].color;
   b.onclick = () => { if (word.length < 3) { word += LETTERS[i]; A.taiko(0.3); showWord(); } };
@@ -608,7 +635,7 @@ $('o-nick').oninput = () => {
   room?.update({ name: nick });
 };
 const swap = d => {
-  pick = (pick + d + S.ORDER.length) % S.ORDER.length; A.taiko(0.4);
+  stepPick(d); A.taiko(0.4);
   room?.update({ kind: S.ORDER[pick] }); showRoom();
 };
 $('o-prev').onclick = () => swap(-1);
@@ -650,6 +677,7 @@ function pose(dt) {
       u.ring.scale.setScalar(S.KINDS[f.kind].r / 0.66);
       u.shield.visible = f.guard > 0 || f.vortex > 0;
       if (u.shield.visible) u.shield.material.color.set(f.vortex > 0 ? '#2fe39a' : '#ff6f9a');
+      if (phase === 'fight' && f.frozen > 0) { u.spin.rotation.y = u.angle = 0; world.burst(f.x, 0.5, f.z, 2, 1, '#cfefff'); }
       if (phase === 'fight' && f.combo > 0) world.burst(f.x, 0.4, f.z, 3, 2, '#ff3b2f');
       if (phase === 'fight' && f.vortex > 0) {
         const a = time * 16;
@@ -745,7 +773,7 @@ function tick(dt, draw = true) {
     const p = me();
     world.update(dt, time, {
       title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
-      watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
+      follow: follow3, watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }
 }

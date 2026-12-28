@@ -101,6 +101,15 @@
   #o-slots { display: flex; justify-content: center; gap: 8px; margin: 6px 0; } #o-slots span { flex: 1; padding: 6px 0; border: 2px dashed rgba(226,184,102,.7); font-weight: 800; color: #ffd166; }
   #o-foods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; } #o-foods button { padding: 7px 0; font-size: 14px; font-weight: 800; border: 2px solid; border-radius: 6px; background: rgba(20,8,3,.8); }
   #o-join:disabled { opacity: .4; }
+  #viewbtn { position: absolute; top: 10px; left: 10px; font-size: 11px; padding: 4px 8px; border: 1px solid rgba(244,232,207,.45); background: rgba(12,5,2,.6); z-index: 2; }
+  #stage:has(#result:not([hidden]), #intro:not([hidden]), #gacha:not([hidden]), #online:not([hidden])) #viewbtn { display: none; }
+  #title:not(.choosing):not([hidden]) ~ #viewbtn { display: none; }
+  #gacha { display: flex; align-items: center; justify-content: center; background: rgba(10,4,2,.9); pointer-events: auto; z-index: 3; text-align: center; }
+  #gacha .panel { width: 86%; max-height: 96%; overflow-y: auto; } #g-coins { font-size: 28px; color: #ffd166; }
+  #g-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; padding: 0; } #g-list li { padding: 12px 0; border: 1px solid rgba(244,232,207,.3); font-weight: 800; color: #8d7a62; } #g-list li.got { color: #ffd166; border-color: #ffd166; } #g-list li.new { background: #9a1c10; }
+  #g-result { min-height: 5.5em; font-size: 13px; line-height: 1.8; margin-bottom: 8px; } #g-result b { display: block; font-size: 30px; color: #ffd166; } #g-result.pop { animation: pop .6s ease-out; }
+  #g-draw:disabled { opacity: .4; } #g-close { display: block; margin: 8px auto 0; }
+  #rank .gift { font-size: 13px; color: #ffd166; }
   .mine { font-size: 12px; color: #e2b866; margin: 2px 0 8px; } .mine div { display: flex; justify-content: center; align-items: center; } .mine button { font-size: 26px; padding: 2px 20px; color: #f4e8cf; } .mine b { font-size: 24px; color: #f4e8cf; min-width: 5em; }
   #o-key { font-size: 18px; } #o-key b { display: block; font-size: 26px; letter-spacing: .04em; color: #ffd166; margin: 2px 0; } #o-key small { display: block; font-size: 11px; opacity: .8; }
   #o-seats { list-style: none; margin: 10px 0; } #o-seats li { padding: 5px 0; border-bottom: 1px solid rgba(244,232,207,.25); } #o-seats li.me { color: #ffd166; }
@@ -201,7 +210,7 @@
   <b>操作方法</b>
   <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印 移動</div>
   <div>ぶつける直前に倒すと会心</div>
-  <div><kbd>K</kbd><kbd>Space</kbd> 必殺技</div>
+  <div><kbd>Space</kbd> 必殺技</div>
 </div>
 <div id="stage">
   <canvas id="view"></canvas>
@@ -220,6 +229,7 @@
       <div id="skill"></div>
       <button class="red" id="start">いざ勝負</button>
       <button class="plain" id="online-open">ネット対戦</button>
+      <button class="plain" id="gacha-open">ガチャ</button>
       <div id="tests" hidden><button id="test-ebi">テスト：伊勢海老</button><button id="test-hashi">テスト：箸3人</button></div>
       <button id="to-top">タイトルにもどる</button>
     </div>
@@ -236,7 +246,7 @@
     <div id="caption"></div>
     <div id="hint"></div>
     <div id="pad">
-      <button id="special"><i></i><span></span><span class="key">［K］</span></button>
+      <button id="special"><i></i><span></span><span class="key">［Space］</span></button>
       <div id="stick" aria-label="移動スティック"><b></b></div>
     </div>
   </div>
@@ -303,7 +313,19 @@
     </div>
   </div>
 
+  <div id="gacha" class="layer" hidden>
+    <div class="panel">
+      <h2>季節のガチャ</h2>
+      <p>お年玉 <b id="g-coins"></b></p>
+      <ul id="g-list"></ul>
+      <div id="g-result"></div>
+      <button class="red" id="g-draw">回す</button>
+      <button class="plain" id="g-close">もどる</button>
+    </div>
+  </div>
+
   <button id="mute">音 あり</button>
+  <button id="viewbtn">視点：上から</button>
   <div id="error" class="layer" hidden>読み込めませんでした。通信を確認して、ページを開き直してください。</div>
 </div>
 <script>

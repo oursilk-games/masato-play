@@ -422,6 +422,76 @@ const models = {
     for (const c of g.children) { c.position.multiplyScalar(1.3); c.scale.multiplyScalar(1.3); }
     return g;
   },
+  kagami() {
+    const g = new THREE.Group(), rice = lacquer('#fbf6ea', { roughness: 0.55, clearcoat: 0.3 });
+    mesh(new THREE.BoxGeometry(1.05, 0.1, 1.05), lacquer('#b98a52'), 0, 0.05, 0, g);
+    mesh(new THREE.SphereGeometry(0.62, 32, 20), rice, 0, 0.3, 0, g).scale.y = 0.45;
+    mesh(new THREE.SphereGeometry(0.45, 32, 20), rice, 0, 0.66, 0, g).scale.y = 0.48;
+    mesh(new THREE.SphereGeometry(0.22, 24, 16), lacquer('#ff8a12', { roughness: 0.45 }), 0, 1.02, 0, g).scale.y = 0.85;
+    const leaf = mesh(new THREE.SphereGeometry(0.13, 16, 10), lacquer('#2f6b25'), 0.13, 1.2, 0, g); leaf.scale.set(1.4, 0.25, 0.7); leaf.rotation.z = 0.35;
+    for (const s of [-1, 1]) mesh(new THREE.ConeGeometry(0.13, 0.42, 3), lacquer('#d6200f'), s * 0.42, 0.45, 0.42, g).rotation.z = s * 2.3;
+    return g;
+  },
+  shiruko() {
+    const g = new THREE.Group(), red = lacquer('#8e140c', { roughness: 0.2 }), gold = lacquer('#e2b866', { metalness: 0.8 });
+    mesh(new THREE.CylinderGeometry(0.68, 0.4, 0.5, 40, 1, true), red, 0, 0.35, 0, g).material.side = THREE.DoubleSide;
+    mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 32), red, 0, 0.1, 0, g);
+    mesh(new THREE.TorusGeometry(0.68, 0.035, 10, 48), gold, 0, 0.6, 0, g).rotation.x = Math.PI / 2;
+    const beans = lacquer('#4a1612', { roughness: 0.3 });
+    mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.04, 40), beans, 0, 0.53, 0, g);
+    for (let i = 0; i < 40; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * 0.55; mesh(new THREE.SphereGeometry(0.05, 8, 6), beans, Math.cos(a) * d, 0.56, Math.sin(a) * d, g, false); }
+    const rice = lacquer('#fbf6ea', { roughness: 0.5 });
+    for (const [x, z] of [[-0.2, 0.08], [0.22, -0.1]]) mesh(new THREE.SphereGeometry(0.23, 24, 16), rice, x, 0.64, z, g).scale.y = 0.7;
+    return g;
+  },
+  sakura() {
+    const g = new THREE.Group();
+    const grain = canvasTex(256, 256, (c, w) => {
+      c.fillStyle = '#ff9fc0'; c.fillRect(0, 0, w, w);
+      for (let i = 0; i < 700; i++) { c.fillStyle = `rgba(${rnd() < 0.5 ? '255,210,226' : '214,80,130'},.7)`; c.beginPath(); c.arc(rnd() * w, rnd() * w, 2 + rnd() * 3, 0, 7); c.fill(); }
+    });
+    mesh(new THREE.SphereGeometry(0.55, 32, 22), lacquer('#ffffff', { map: grain, roughness: 0.6, clearcoat: 0.2 }), 0, 0.4, 0, g).scale.set(1, 0.72, 1.15);
+    const leaf = mesh(new THREE.SphereGeometry(0.6, 32, 16, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.4), lacquer('#4d6b1f', { roughness: 0.45 }), 0, 0.46, 0, g);
+    leaf.material.side = THREE.DoubleSide; leaf.scale.set(1.08, 0.9, 0.8);
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2, petal = mesh(new THREE.SphereGeometry(0.12, 12, 8), lacquer('#ffd3e2'), Math.cos(a) * 0.14, 0.83, Math.sin(a) * 0.14, g);
+      petal.scale.set(1.2, 0.3, 0.8); petal.rotation.y = -a;
+    }
+    mesh(new THREE.SphereGeometry(0.06, 10, 8), lacquer('#ffd23a'), 0, 0.86, 0, g);
+    return g;
+  },
+  kakigori() {
+    const g = new THREE.Group(), glass = lacquer('#9fd8f0', { roughness: 0.05, transparent: true, opacity: 0.75 });
+    mesh(new THREE.CylinderGeometry(0.62, 0.3, 0.34, 32), glass, 0, 0.3, 0, g);
+    mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.12, 32), glass, 0, 0.07, 0, g);
+    const ice = lacquer('#f4fbff', { roughness: 0.75, clearcoat: 0.3 });
+    for (const [r, y] of [[0.55, 0.52], [0.43, 0.76], [0.29, 0.98], [0.16, 1.14]]) {
+      mesh(new THREE.IcosahedronGeometry(r, 2), ice, (rnd() - 0.5) * 0.06, y, (rnd() - 0.5) * 0.06, g).scale.y = 0.72;
+    }
+    const syrup = lacquer('#e81e2c', { roughness: 0.15 });
+    mesh(new THREE.SphereGeometry(0.33, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), syrup, 0, 0.97, 0, g);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 7; mesh(new THREE.SphereGeometry(0.09, 10, 8), syrup, Math.cos(a) * 0.34, 0.82, Math.sin(a) * 0.34, g).scale.y = 1.7; }
+    return g;
+  },
+  tsukimi() {
+    const g = new THREE.Group(), wood = lacquer('#c99a5e'), rice = lacquer('#fbf4dc', { roughness: 0.45 });
+    mesh(new THREE.BoxGeometry(1.1, 0.08, 1.1), wood, 0, 0.3, 0, g);
+    mesh(new THREE.CylinderGeometry(0.3, 0.42, 0.26, 4), wood, 0, 0.13, 0, g).rotation.y = Math.PI / 4;
+    for (const [x, y, z] of [[-0.27, 0.55, -0.27], [0.27, 0.55, -0.27], [-0.27, 0.55, 0.27], [0.27, 0.55, 0.27], [0, 0.93, 0]])
+      mesh(new THREE.SphereGeometry(0.27, 24, 16), rice, x, y, z, g);
+    return g;
+  },
+  ehou() {
+    const g = new THREE.Group(), roll = new THREE.Group(); roll.position.y = 0.42; roll.rotation.y = 0.5; g.add(roll);
+    const across = m => { m.rotation.z = Math.PI / 2; return m; };
+    across(mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.25, 36), lacquer('#14271c', { roughness: 0.6 }), 0, 0, 0, roll));
+    for (const s of [-1, 1]) {
+      across(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 36), lacquer('#fbf8ee', { roughness: 0.6 }), s * 0.63, 0, 0, roll));
+      for (const [c, y, z] of [['#ffd23a', 0.1, 0], ['#3a9a3a', -0.08, 0.12], ['#e8402a', -0.08, -0.12], ['#8a4a1e', 0.03, 0.02]])
+        mesh(new THREE.BoxGeometry(0.05, 0.14, 0.14), lacquer(c), s * 0.66, y, z, roll);
+    }
+    return g;
+  },
 };
 
 export function makeFighter(kind, isPlayer) {
@@ -788,15 +858,17 @@ export function createScene(canvas) {
     }
     // camera: slow orbit on the title; in a match it holds still with the whole box in view
     const playing = !view.title && !!view.watch;
-    const fov = 45;
+    const behind = playing && view.follow && !view.reach ? view.watch : null;  // chopsticks: look at the whole table
+    const fov = behind ? 54 : 45;
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
-    const elev = view.title ? 0.42 : playing ? MATCH_ELEV : 0.68;
-    const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : 0;
+    const elev = view.title ? 0.42 : behind ? 0.6 : playing ? MATCH_ELEV : 0.68;
+    const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : behind ? (behind.x / HALF) * 0.55 : 0;
     // far enough that the near edge of the box still fits across a narrow screen
     const half = HALF + 0.55, fit = Math.max(22, half / (Math.tan(THREE.MathUtils.degToRad(22.5)) * camera.aspect) + half * Math.cos(MATCH_ELEV));
-    const away = playing ? fit : dist * (view.title ? 0.95 : view.focus ? 0.55 : 1);
+    const away = behind ? dist * 0.74 : playing ? fit : dist * (view.title ? 0.95 : view.focus ? 0.55 : 1);
     focus.set(0, 0.4, -1.2);
-    if (playing) focus.set(0, 0, 0.9);  // sits a little high, clear of the stick
+    if (behind) focus.set(behind.x * 0.6, 0.2, behind.z * 0.55 - 0.5);
+    else if (playing) focus.set(0, 0, 0.9);  // sits a little high, clear of the stick
     else if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
     look.lerp(focus, 1 - Math.exp(-(playing ? 3 : 6) * dt));
     want.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(away).add(look);
@@ -882,5 +954,8 @@ export function createScene(canvas) {
     const s = new THREE.Sprite(m); s.scale.set(2.2, 0.62, 1); s.position.y = 1.5; s.renderOrder = 11; return s;
   };
 
-  return { nameTag, mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
+  // which way the camera faces, so the stick can follow the screen
+  const heading = () => Math.atan2(camera.position.x - look.x, camera.position.z - look.z);
+
+  return { heading, nameTag, mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

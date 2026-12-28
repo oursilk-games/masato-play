@@ -46,6 +46,13 @@ export const KINDS = {
   renkon:    { name: 'れんこん', special: '見通しの落雷',   luck: '先の見通し', color: '#6fd8ff', desc: '相手の頭上に雷を落とす',           r: 0.70, mass: 1.42, seek: 2.6 },
   yatsu:     { name: '八頭',     special: '八つ頭の出世',   luck: '立身出世',   color: '#d9a06a', desc: '大きくなって、何でも弾き返す',     r: 0.70, mass: 1.53, seek: 2.6 },
   namasu:    { name: '紅白なます', special: '水引きの早業', luck: '家内安全',   color: '#ff9a8a', desc: '瞬時に回り込んで、外へ突き出す',   r: 0.66, mass: 1.05, seek: 2.6 },
+  // seasonal dishes, won from the capsule toy
+  kagami:    { name: '鏡餅',     special: '鏡開きの大震撼', luck: '円満',     color: '#ffe9c0', desc: '高く跳んで落ち、そのまま大きくなる', r: 0.74, mass: 1.85, seek: 2.4 },
+  shiruko:   { name: 'おしるこ', special: '湯けむりの大波', luck: 'ほっこり', color: '#e0705a', desc: '周りを弾いて、熱々の粒を飛ばす',     r: 0.70, mass: 1.50, seek: 2.5 },
+  sakura:    { name: '桜餅',     special: '花吹雪の渦',     luck: '出会い',   color: '#ff9ac2', desc: '花びらで引き寄せて、吹き飛ばす',     r: 0.66, mass: 1.30, seek: 2.8 },
+  kakigori:  { name: 'かき氷',   special: '頭きーんの吹雪', luck: '涼やか',   color: '#8fd8ff', desc: '近くの相手を凍らせて、動きを止める', r: 0.68, mass: 1.30, seek: 2.8 },
+  tsukimi:   { name: '月見団子', special: '十五夜の分身',   luck: '実り',     color: '#fff3b0', desc: '団子が三つ。ぶつかるとはじける',     r: 0.68, mass: 1.60, seek: 2.6 },
+  ehou:      { name: '恵方巻',   special: '恵方の一本道',   luck: '福招き',   color: '#7ad06a', desc: '速く、長く、まっすぐ突き抜ける',     r: 0.70, mass: 1.55, seek: 3.0 },
 };
 export const ORDER = Object.keys(KINDS);
 
@@ -71,7 +78,7 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
       id: i, kind, isPlayer: i === 0, human: i === 0, clone: false, owner: i,
       x: spots[i][0], z: spots[i][1], vx: 0, vz: 0,
       r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0, giant: 0, blink: 0, blinkWait: 0,
-      stick: null, spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, heat: 0, coolAt: 0, gainAt: -9, flick: 0, flickWait: 0, lean: null, lastHit: -1, hitAt: -9,
+      stick: null, frozen: 0, spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, heat: 0, coolAt: 0, gainAt: -9, flick: 0, flickWait: 0, lean: null, lastHit: -1, hitAt: -9,
       dash: 0, guard: 0, big: 0, bonk: 0, life: 0, think: rand() * 1.5,
     };
   });
@@ -173,8 +180,35 @@ export function useSpecial(m, f) {
     blast(m, f.x, f.z, f.owner, 2.0, 14); f.giant = 4.5;
   } else if (f.kind === 'namasu') {
     f.blink = 1; f.blinkWait = 0; f.guard = 0.6;
-  } else if (f.kind === 'konbu') {
+  } else if (f.kind === 'konbu' || f.kind === 'sakura') {
     f.vortex = 1.3; f.guard = 1.3;
+  } else if (f.kind === 'kagami') {
+    const foe = nearestEnemy(m, f), air = 0.95;
+    f.slam = true; f.guard = 1.6; f.big = 4.5; f.y = 0.06; f.vy = 11.4;
+    if (foe) { f.vx = (foe.x - f.x) / air * 1.1; f.vz = (foe.z - f.z) / air * 1.1; }
+  } else if (f.kind === 'shiruko') {
+    blast(m, f.x, f.z, f.owner, 2.4, 17); f.guard = 1;
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * Math.PI * 2;
+      m.shots.push({ x: f.x, z: f.z, vx: Math.cos(a) * 8, vz: Math.sin(a) * 8, owner: f.owner, life: 1.1 });
+    }
+  } else if (f.kind === 'kakigori') {
+    f.guard = 1.2;
+    if (!raid(m)) for (const o of m.fighters) {
+      if (!o.alive || o.owner === f.owner || len(o.x - f.x, o.z - f.z) > 4.6) continue;
+      o.frozen = 2.2; o.vx *= 0.2; o.vz *= 0.2; o.dash = 0; o.combo = 0;
+      m.events.push({ type: 'freeze', x: o.x, z: o.z });
+    }
+  } else if (f.kind === 'tsukimi') {
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2 + m.rand();
+      m.fighters.push({
+        ...f, id: m.fighters.length, clone: true, isPlayer: false, human: false, stick: null, lean: null, heat: 0, boost: 0, flick: 0,
+        r: 0.45, mass: 0.8, vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, y: 0, vy: 0, seek: 7, life: 8, dash: 0, guard: 0, big: 0, frozen: 0, slam: false,
+      });
+    }
+  } else if (f.kind === 'ehou') {
+    lunge(m, f, 20, 0.9); f.guard = 0.9;
   }
   m.events.push({ type: 'special', f, x: f.x, z: f.z });
   return true;
@@ -533,7 +567,7 @@ export function step(m, dt) {
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
     }
     f.gauge = Math.min(100, f.gauge + dt * 7);
-    f.flick -= dt; f.flickWait -= dt;
+    f.flick -= dt; f.flickWait -= dt; if (f.frozen > 0) f.frozen -= dt;
     if (f.heat > 0 && m.time > f.coolAt) { setHeat(f, f.heat - 1); f.coolAt = m.time + HEAT_COOL; }
     let ax = -f.x * 0.75 - f.z * 0.4, az = -f.z * 0.75 + f.x * 0.4;  // bowl + swirl
     const foe = co ? (m.boss.state === 'rampage' ? m.boss : null) : nearestEnemy(m, f);
@@ -543,14 +577,15 @@ export function step(m, dt) {
       const pull = f.stick ? f.seek * 0.2 : f.seek;  // the stick has the say
       ax += (foe.x - f.x) / d * pull; az += (foe.z - f.z) / d * pull;
     }
-    if (f.stick) { ax += f.stick[0] * STICK_PUSH; az += f.stick[1] * STICK_PUSH; }
+    if (f.stick && !(f.frozen > 0)) { ax += f.stick[0] * STICK_PUSH; az += f.stick[1] * STICK_PUSH; }
     if (m.mochi.on && !person(m, f) && !f.clone && !f.isPlayer) {  // the computer wants the rice cake too
       const d = len(m.mochi.x - f.x, m.mochi.z - f.z) || 1;
       ax += (m.mochi.x - f.x) / d * 4; az += (m.mochi.z - f.z) / d * 4;
     }
+    if (f.frozen > 0) { ax = 0; az = 0; }  // iced: no steering
     const air = f.y > 0 || f.vy > 0;  // anything above the floor still has to come down
     if (air) { ax = 0; az = 0; }
-    const damp = Math.exp(-(air || f.dash > 0 ? 0.25 : 1.1) * dt);
+    const damp = Math.exp(-(f.frozen > 0 && !air ? 3 : air || f.dash > 0 ? 0.25 : 1.1) * dt);
     f.vx = (f.vx + ax * dt) * damp; f.vz = (f.vz + az * dt) * damp;
     const sp = len(f.vx, f.vz);
     if (sp > 28) { f.vx *= 28 / sp; f.vz *= 28 / sp; }
