@@ -294,10 +294,9 @@ const ARROWS = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1
 const keyLean = () => { let x = 0, y = 0; for (const c of held) { x += ARROWS[c][0]; y += ARROWS[c][1]; } lean(x, y); };
 addEventListener('keyup', e => { if (held.delete(e.code)) keyLean(); });
 addEventListener('blur', () => { held.clear(); finger = null; lean(0, 0); });
-// turn the tilt by the camera's swing and hand it to the dish
+// hand the tilt to the dish
 function steer() {
-  const f = me(), a = f.x / S.HALF * 0.55, [x, y] = tilt;
-  const w = [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)];
+  const f = me(), w = tilt;  // the camera holds still, so screen and box directions agree
   if (!match.online || room.host) return S.move(f, w[0], w[1]);
   const now = performance.now(), sx = round2(w[0]), sy = round2(w[1]), key = `${sx},${sy}`;
   if (key === sentTilt || now < nextSend) return;

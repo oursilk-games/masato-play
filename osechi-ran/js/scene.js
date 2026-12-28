@@ -734,6 +734,7 @@ export function createScene(canvas) {
   composer.addPass(bloom); composer.addPass(new OutputPass());
 
   let dist = 28;
+  const MATCH_ELEV = 0.98;
   let level = 0, slowFrames = 0, frames = 0, last = 0;
   // every two seconds, drop quality if most frames came in late
   function watchSpeed() {
@@ -785,24 +786,26 @@ export function createScene(canvas) {
     if (served) {  // close-up of the dish on its plate
       steam.forEach((p, i) => { const k = (time * 0.35 + i / steam.length) % 1; p.position.set(Math.sin(i * 2.4 + time) * 0.3, 0.7 + k * 0.8, Math.cos(i * 1.7) * 0.25); p.scale.set(0.16 + k * 0.2, 0.3 + k * 0.4, 0.16 + k * 0.2); p.material.opacity = Math.sin(k * Math.PI) * 0.045; });
     }
-    // camera: slow orbit on the title; in a match it follows your dish from behind
-    const who = view.title || view.reach ? null : view.watch;  // while chopsticks are out, show who reaches
-    const fov = who ? 56 : 45;
+    // camera: slow orbit on the title; in a match it holds still with the whole box in view
+    const playing = !view.title && !!view.watch;
+    const fov = 45;
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
-    const elev = view.title ? 0.42 : view.reach ? 0.55 : who ? 0.5 : 0.68;
-    const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : who ? (who.x / HALF) * 0.55 : 0;
-    const zoom = view.title ? 0.95 : view.focus ? 0.55 : view.reach ? 1.12 : who ? 0.7 : 1;
+    const elev = view.title ? 0.42 : playing ? MATCH_ELEV : 0.68;
+    const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : 0;
+    // far enough that the near edge of the box still fits across a narrow screen
+    const half = HALF + 0.55, fit = Math.max(22, half / (Math.tan(THREE.MathUtils.degToRad(22.5)) * camera.aspect) + half * Math.cos(MATCH_ELEV));
+    const away = playing ? fit : dist * (view.title ? 0.95 : view.focus ? 0.55 : 1);
     focus.set(0, 0.4, -1.2);
-    if (who) focus.set(who.x * 0.6, 0.2, who.z * 0.55 - 0.5);  // leaves room for the stick below
-    if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
-    look.lerp(focus, 1 - Math.exp(-(who ? 3 : 6) * dt));
-    want.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(dist * zoom).add(look);
+    if (playing) focus.set(0, 0, 0.9);  // sits a little high, clear of the stick
+    else if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
+    look.lerp(focus, 1 - Math.exp(-(playing ? 3 : 6) * dt));
+    want.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(away).add(look);
     if (view.cine) {  // swing down low and close for the lobster's entrance
       const c = view.cine, a = Math.sin(time * 0.9) * 0.22;
       want.set(c.x + Math.sin(a) * dist * 0.6, dist * 0.22, c.z + Math.cos(a) * dist * 0.6);
       look.set(c.x, 2, c.z);
     }
-    camera.position.lerp(want, 1 - Math.exp(-(who ? 2.5 : 5) * dt));
+    camera.position.lerp(want, 1 - Math.exp(-(playing ? 2.5 : 5) * dt));
     camera.lookAt(look);
     if (view.plate && served) {
       if (camera.fov !== 40) { camera.fov = 40; camera.updateProjectionMatrix(); }
