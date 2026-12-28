@@ -56,25 +56,25 @@ export const KINDS = {
   konbu:     { name: '昆布巻き', special: 'よろこびの渦潮', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.41, seek: 2.6 },
   tai:       { name: '鯛',       special: 'おめでたの祝砲', luck: 'めでたさ',   color: '#ff5468', desc: '特大の祝い玉で相手を撃ち抜く',     r: 0.72, mass: 1.91, seek: 2.5 },
   renkon:    { name: 'れんこん', special: '見通しの落雷',   luck: '先の見通し', color: '#6fd8ff', desc: '相手の頭上に雷を落とす',           r: 0.70, mass: 1.42, seek: 2.6 },
-  yatsu:     { name: '八頭',     special: '八つ頭の出世',   luck: '立身出世',   color: '#d9a06a', desc: '大きくなって、何でも弾き返す',     r: 0.70, mass: 1.53, seek: 2.6 },
+  yatsu:     { name: '八頭',     special: '七転び八起き',   luck: '立身出世',   color: '#d9a06a', desc: '大きくなる。場外に落ちても一度だけ戻る',     r: 0.70, mass: 1.53, seek: 2.6, like: ['revive'] },
   namasu:    { name: '紅白なます', special: '水引きの早業', luck: '家内安全',   color: '#ff9a8a', desc: '瞬時に回り込んで、外へ突き出す',   r: 0.66, mass: 1.05, seek: 2.6 },
   // seasonal dishes, won from the capsule toy
   kagami:    { name: '鏡餅',     special: '鏡開きの大震撼', luck: '円満',     color: '#ffe9c0', desc: '高く跳んで落ち、そのまま大きくなる', r: 0.74, mass: 1.85, seek: 2.4 },
   shiruko:   { name: 'おしるこ', special: '湯けむりの大波', luck: 'ほっこり', color: '#e0705a', desc: '周りを弾いて、熱々の粒を飛ばす',     r: 0.70, mass: 1.50, seek: 2.5 },
   sakura:    { name: '花びら餅', special: '初釜の花吹雪',   luck: 'ご縁',     color: '#ff9ac2', desc: '花びらで引き寄せて、吹き飛ばす',     r: 0.66, mass: 1.30, seek: 2.8 },
-  oden:      { name: 'おでん',   special: '熱々の三連串',   luck: 'ぬくもり', color: '#e8a63a', desc: '熱々のまま、三回続けて突き刺さる',   r: 0.72, mass: 1.45, seek: 2.8, like: ['gomame'] },
+  oden:      { name: 'おでん',   special: '縮み汁',   luck: 'ぬくもり', color: '#e8a63a', desc: '相手を小さく、軽くする',   r: 0.72, mass: 1.45, seek: 2.8, like: ['shrink'] },
   tsukimi:   { name: '金柑',     special: '金運の三つ子',   luck: '金冠',     color: '#ffa21f', desc: '三つに分かれて、ぶつかるとはじける', r: 0.68, mass: 1.60, seek: 2.6 },
   ehou:      { name: '恵方巻',   special: '恵方の一本道',   luck: '福招き',   color: '#7ad06a', desc: '速く、長く、まっすぐ突き抜ける',     r: 0.70, mass: 1.55, seek: 3.0 },
-  ozoni:     { name: 'お雑煮',     special: 'お餅の足止め',   luck: '家族団らん', color: '#f3e3b5', desc: '伸びる餅で、近くの相手を動けなくする', r: 0.70, mass: 1.45, seek: 2.6, like: ['freeze'] },
-  soba:      { name: '年越しそば', special: '細く長くの一筋', luck: '長寿延命',   color: '#c9a878', desc: '一直線に突っ込んで、大盛りになる',     r: 0.70, mass: 1.40, seek: 2.8, like: ['ehou', 'datemaki'] },
+  ozoni:     { name: 'お雑煮',     special: '雲隠れ',   luck: '家族団らん', color: '#f3e3b5', desc: 'しばらく姿を消して、強くぶつかる', r: 0.70, mass: 1.45, seek: 2.6, like: ['hide'] },
+  soba:      { name: '年越しそば', special: 'お箸召喚', luck: '長寿延命',   color: '#c9a878', desc: '箸を呼んで、狙った相手をつまませる',     r: 0.70, mass: 1.40, seek: 2.8, like: ['tongs'] },
   nanakusa:  { name: '七草がゆ',   special: '七草の大回し',   luck: '無病息災',   color: '#a8d86a', desc: '引き寄せながら、どっしり踏ん張る',     r: 0.72, mass: 1.55, seek: 2.4, like: ['konbu', 'kamaboko'] },
-  mikan:     { name: 'みかん',     special: 'こたつの総出',   luck: '子宝',       color: '#ff8a12', desc: '小みかんを出し、自分も突っ込む',       r: 0.66, mass: 1.35, seek: 2.9, like: ['tsukimi', 'ebi'] },
-  kuwai:     { name: 'くわい',     special: '芽が出る大跳躍', luck: '立身出世',   color: '#8fb0c8', desc: '高く跳んで落ち、重くなる',             r: 0.68, mass: 1.50, seek: 2.6, like: ['kinton', 'kamaboko'] },
-  chorogi:   { name: 'ちょろぎ',   special: '長老喜の早回り', luck: '長生き',     color: '#ff5a6e', desc: '裏に回り込んで、粒を撃つ',             r: 0.62, mass: 1.20, seek: 3.2, like: ['namasu', 'kazunoko'] },
-  nishiki:   { name: '錦たまご',   special: '金銀の祝砲',     luck: '財宝',       color: '#ffe266', desc: '特大の玉を撃ち、周りも弾く',           r: 0.70, mass: 1.50, seek: 2.4, like: ['kamaboko', 'tai'] },
-  hamaguri:  { name: '蛤',         special: '貝合わせの守り', luck: '良縁',       color: '#d9b8a0', desc: '固く閉じて、周りに粒を飛ばす',         r: 0.68, mass: 1.75, seek: 2.3, like: ['shiruko', 'kamaboko'] },
-  buri:      { name: '鰤',         special: '出世の大うねり', luck: '出世',       color: '#7a9ad8', desc: '跳ねて落ち、また突っ込む構えで太る',   r: 0.74, mass: 1.70, seek: 2.6, like: ['datemaki', 'kinton'] },
-  awabi:     { name: 'あわび',     special: '不老の大渦',     luck: '不老長寿',   color: '#6fe0c8', desc: '引き寄せて、頭上に雷を落とす',         r: 0.72, mass: 1.60, seek: 2.4, like: ['konbu', 'renkon'] },
+  mikan:     { name: 'みかん',     special: 'つるつる氷',   luck: '子宝',       color: '#ff8a12', desc: '相手の足元を凍らせて、滑らせる',       r: 0.66, mass: 1.35, seek: 2.9, like: ['ice'] },
+  kuwai:     { name: 'くわい',     special: '置き土産', luck: '立身出世',   color: '#8fb0c8', desc: '床に地雷を置く。踏んだ相手が吹っ飛ぶ',             r: 0.68, mass: 1.50, seek: 2.6, like: ['mine'] },
+  chorogi:   { name: 'ちょろぎ',   special: 'ものまね', luck: '長生き',     color: '#ff5a6e', desc: '相手が最後に使った技をまねる',             r: 0.62, mass: 1.20, seek: 3.2, like: ['copy'] },
+  nishiki:   { name: '錦たまご',   special: 'ちゃぶ台返し',     luck: '財宝',       color: '#ffe266', desc: '重箱を跳ね上げて、みんなを宙に飛ばす',           r: 0.70, mass: 1.50, seek: 2.4, like: ['quake'] },
+  hamaguri:  { name: '蛤',         special: '仕切り板', luck: '良縁',       color: '#d9b8a0', desc: '板を立てて、身を守り、相手を跳ね返す',         r: 0.68, mass: 1.75, seek: 2.3, like: ['wall'] },
+  buri:      { name: '鰤',         special: '一本釣り', luck: '出世',       color: '#7a9ad8', desc: '近くの相手を引っかけ、後ろへ放り投げる',   r: 0.74, mass: 1.70, seek: 2.6, like: ['hook'] },
+  awabi:     { name: 'あわび',     special: '倍返し',     luck: '不老長寿',   color: '#6fe0c8', desc: '構えている間にぶつかった相手を、倍の力で弾く',         r: 0.72, mass: 1.60, seek: 2.4, like: ['counter'] },
 };
 export const ORDER = Object.keys(KINDS);
 
@@ -102,24 +102,26 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
       r: k.r, mass: k.mass * boost, seek: k.seek * boost, slam: false, combo: 0, comboWait: 0, volley: 0, volleyWait: 0, vortex: 0, giant: 0, blink: 0, blinkWait: 0,
       stick: null, frozen: 0, spin: 100, gauge: 20, alive: true, y: 0, vy: 0, boost: 0, heat: 0, coolAt: 0, gainAt: -9, flick: 0, flickWait: 0, lean: null, lastHit: -1, hitAt: -9,
       dash: 0, guard: 0, big: 0, bonk: 0, life: 0, think: rand() * 1.5,
+      hidden: 0, counter: 0, small: 0, again: 0, revived: false,
     };
   });
   return {
     fighters, level, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: [0, 1, 2].map(() => ({ state: 'idle', t: 0, x: 0, z: 0 })), hashiWait: rig.hashi ? 2 : 9 + rand() * 4, hashiSkip: rig.hashi,
-    shots: [], bolts: [], kos: [0, 0, 0, 0], mochi: { on: false, t: 0, x: 0, z: 0, y: 0 }, mochiWait: 6,
+    shots: [], bolts: [], traps: [], ice: [], walls: [], casts: {}, kos: [0, 0, 0, 0], mochi: { on: false, t: 0, x: 0, z: 0, y: 0 }, mochiWait: 6,
     raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 0, x: 0, z: 0, vx: 0, vz: 0, y: 0, phase: 'walk', move: '', mt: 0, tx: 0, tz: 0, queue: [], waves: 0 },
   };
 }
 
 const len = (x, z) => Math.hypot(x, z);
-export const radius = f => f.r * (f.giant > 0 ? 1.6 : f.big > 0 ? 1.25 : 1);
+export const radius = f => f.r * (f.giant > 0 ? 1.6 : f.big > 0 ? 1.25 : 1) * (f.small > 0 ? 0.65 : 1);
+const frail = f => (f.small > 0 ? 1.6 : 1);  // shrunk dishes fly further
 const real = m => m.fighters.filter(f => f.alive && !f.clone);
 
 function nearestEnemy(m, f) {
   let best = null, bd = Infinity;
   for (const o of m.fighters) {
-    if (!o.alive || o.owner === f.owner) continue;
+    if (!o.alive || o.owner === f.owner || o.hidden > 0) continue;
     const d = len(o.x - f.x, o.z - f.z);
     if (d < bd) { bd = d; best = o; }
   }
@@ -146,7 +148,7 @@ function blast(m, x, z, owner, radiusOf, speed) {
     if (!f.alive || f.owner === owner) continue;
     const dx = f.x - x, dz = f.z - z, d = len(dx, dz) || 1;
     if (d > radiusOf + radius(f)) continue;
-    const k = grip(m, f) * speed / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
+    const k = grip(m, f) * frail(f) * speed / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
     struck(m, f, owner);
     f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
     f.dash = 0; f.combo = 0; f.volley = 0; f.blink = 0; f.slam = false;
@@ -159,6 +161,8 @@ function lunge(m, f, speed, time) {
   const dx = foe.x + foe.vx * 0.1 - f.x, dz = foe.z + foe.vz * 0.1 - f.z, d = len(dx, dz) || 1;
   f.vx = dx / d * speed; f.vz = dz / d * speed; f.dash = time;
 }
+
+const rivals = (m, f) => m.fighters.filter(o => o.alive && !o.clone && o.owner !== f.owner);
 
 function perform(m, f, how) {
   if (how === 'ebi') {
@@ -228,6 +232,62 @@ function perform(m, f, how) {
     }
   } else if (how === 'ehou') {
     lunge(m, f, 20, 0.9); f.guard = 0.9;
+  } else if (how === 'mine') {
+    // one where you stand, one on the way to each rival
+    const spots = [[f.x, f.z]];
+    for (const o of rivals(m, f)) { const dx = o.x - f.x, dz = o.z - f.z, d = len(dx, dz) || 1; spots.push([f.x + dx / d * Math.min(1.6, d * 0.6), f.z + dz / d * Math.min(1.6, d * 0.6)]); }
+    for (const [x, z] of spots) m.traps.push({ x, z, owner: f.owner, t: 9, arm: 0.6 });
+    m.traps = m.traps.slice(-10); f.guard = 1;
+  } else if (how === 'ice') {
+    for (const o of rivals(m, f)) m.ice.push({ x: o.x * 0.9, z: o.z * 0.9, r: 1.8, t: 6, owner: f.owner });
+    m.ice = m.ice.slice(-6); f.guard = 1;
+  } else if (how === 'wall') {
+    // one towards the nearest rival, one at your back so you cannot be pushed out that way
+    const foe = nearestEnemy(m, f);
+    const a = foe ? Math.atan2(foe.z - f.z, foe.x - f.x) : Math.atan2(-f.z, -f.x), back = Math.atan2(f.z, f.x);
+    for (const [dir, gap] of [[a, 1.3], [back, 1.2]]) {
+      const lim = HALF - 0.3, x = Math.max(-lim, Math.min(lim, f.x + Math.cos(dir) * gap)), z = Math.max(-lim, Math.min(lim, f.z + Math.sin(dir) * gap));
+      m.walls.push({ x, z, a: dir + Math.PI / 2, half: 1.3, t: 6, owner: f.owner });
+    }
+    m.walls = m.walls.slice(-6); f.guard = 1;
+  } else if (how === 'hook') {
+    const foe = nearestEnemy(m, f);
+    f.guard = 1.2;
+    if (foe && !raid(m)) {
+      const dx = f.x - foe.x, dz = f.z - foe.z, d = len(dx, dz) || 1;
+      const k = grip(m, foe) * frail(foe) * 21 / Math.sqrt(foe.mass) * (foe.anchor > 0 ? ANCHOR : 1);
+      m.events.push({ type: 'hook', x: foe.x, z: foe.z, tx: f.x, tz: f.z });
+      struck(m, foe, f.owner);
+      foe.vx = dx / d * k; foe.vz = dz / d * k; foe.vy = 10; foe.y = Math.max(foe.y, 0.8);
+      foe.dash = 0; foe.combo = 0; foe.volley = 0; foe.blink = 0; foe.slam = false;
+    }
+  } else if (how === 'hide') {
+    f.hidden = 4.5;
+  } else if (how === 'counter') {
+    f.counter = 3;
+  } else if (how === 'shrink') {
+    f.guard = 1;
+    if (!raid(m)) for (const o of rivals(m, f)) { o.small = 5; m.events.push({ type: 'shrink', x: o.x, z: o.z }); }
+  } else if (how === 'quake') {
+    f.guard = 1.4;
+    if (!raid(m)) for (const o of m.fighters) {
+      if (!o.alive || o.owner === f.owner) continue;
+      const d = len(o.x, o.z), a = m.rand() * Math.PI * 2, ox = d > 0.3 ? o.x / d : Math.cos(a), oz = d > 0.3 ? o.z / d : Math.sin(a);
+      const k = grip(m, o) * frail(o) * 15 / Math.sqrt(o.mass) * (o.anchor > 0 ? ANCHOR : 1);
+      struck(m, o, f.owner);
+      o.vx = ox * k; o.vz = oz * k; o.vy = 16.3; o.y = Math.max(o.y, 0.06); o.dash = 0; o.combo = 0; o.slam = false;
+    }
+    m.events.push({ type: 'quake' });
+  } else if (how === 'tongs') {
+    const foe = nearestEnemy(m, f), hand = m.hashi.find(h => h.state === 'idle');
+    f.guard = 1;
+    if (foe && hand && !raid(m)) {
+      Object.assign(hand, { state: 'warn', t: 1.3, target: foe, x: foe.x, z: foe.z, by: f.owner });
+      m.events.push({ type: 'summon', x: foe.x, z: foe.z });
+    } else lunge(m, f, 16, 0.7);
+  } else if (how === 'revive') {
+    blast(m, f.x, f.z, f.owner, 2.0, 14); f.giant = 4.5;
+    if (!f.revived) f.again = 1;
   }
 }
 export function useSpecial(m, f) {
@@ -235,7 +295,12 @@ export function useSpecial(m, f) {
   f.gauge = 0;
   hurt(m, 14);
   // the seasonal dishes are made of one or two of these moves
-  for (const how of KINDS[f.kind].like || [f.kind]) perform(m, f, how);
+  let hows = KINDS[f.kind].like || [f.kind];
+  if (hows.includes('copy')) {
+    const last = Object.entries(m.casts).filter(([who]) => +who !== f.owner).map(e => e[1]).sort((a, b) => b.at - a.at)[0];
+    hows = last ? last.hows : ['ebi'];  // nothing to copy yet: just charge
+  } else m.casts[f.owner] = { hows, at: m.time };
+  for (const how of hows) perform(m, f, how);
   m.events.push({ type: 'special', f, x: f.x, z: f.z });
   return true;
 }
@@ -289,6 +354,35 @@ function stepSpecials(m, dt) {
       }
     }
   }
+  for (const t of m.traps) {
+    t.t -= dt; t.arm -= dt;
+    if (t.arm > 0 || t.t <= 0 || raid(m)) continue;
+    if (!m.fighters.some(o => o.alive && o.owner !== t.owner && o.y < 0.3 && len(o.x - t.x, o.z - t.z) < radius(o) + 0.3)) continue;
+    const d = len(t.x, t.z) || 1;
+    blast(m, t.x - t.x / d * 0.3, t.z - t.z / d * 0.3, t.owner, 0.9, 25);
+    m.events.push({ type: 'boom', x: t.x, z: t.z }); t.t = 0;
+  }
+  m.traps = m.traps.filter(t => t.t > 0);
+  for (const p of m.ice) p.t -= dt;
+  m.ice = m.ice.filter(p => p.t > 0);
+  for (const w of m.walls) {
+    w.t -= dt;
+    const ux = Math.cos(w.a), uz = Math.sin(w.a);
+    const near = (x, z) => { const u = Math.max(-w.half, Math.min(w.half, (x - w.x) * ux + (z - w.z) * uz)); return [x - w.x - ux * u, z - w.z - uz * u]; };
+    for (const o of m.fighters) {
+      if (!o.alive || o.y > 0.9) continue;
+      const [dx, dz] = near(o.x, o.z), d = len(dx, dz), min = radius(o) + 0.12;
+      if (d >= min || d === 0) continue;
+      const nx = dx / d, nz = dz / d, vn = o.vx * nx + o.vz * nz;
+      o.x += nx * (min - d); o.z += nz * (min - d);
+      if (vn >= 0) continue;
+      const extra = o.owner === w.owner ? 0 : 5;
+      o.vx += nx * (-2 * vn + extra); o.vz += nz * (-2 * vn + extra); o.dash = 0;
+      m.events.push({ type: 'land', x: o.x, z: o.z });
+    }
+    for (const sh of m.shots) if (sh.owner !== w.owner && len(...near(sh.x, sh.z)) < 0.3) sh.life = 0;
+  }
+  m.walls = m.walls.filter(w => w.t > 0);
   for (const b of m.bolts) {
     b.t -= dt;
     if (b.t > 0.22 && b.target.alive) { b.x = b.target.x; b.z = b.target.z; }   // then it stops: a chance to slip away
@@ -307,7 +401,7 @@ function stepSpecials(m, dt) {
       if (s.life <= 0 || !f.alive || f.owner === s.owner || f.y > 0.8) continue;
       if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22 * (s.size || 1)) continue;
       if (raid(m) && s.owner !== -1) break;
-      const k = grip(m, f) * (s.power || 24) / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
+      const k = grip(m, f) * frail(f) * (s.power || 24) / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.big > 0 ? 0.65 : 1);
       struck(m, f, s.owner);
       f.vx = s.vx / 9 * k; f.vz = s.vz / 9 * k; f.vy = 6; f.y = Math.max(f.y, 0.06); s.life = 0;
       m.events.push({ type: 'pip', x: s.x, z: s.z });
@@ -317,6 +411,12 @@ function stepSpecials(m, dt) {
 }
 
 function eliminate(m, f, how) {
+  if (how === 'ringout' && f.again && !f.clone) {  // 七転び八起き: back in from above, once
+    f.again = 0; f.revived = true;
+    m.events.push({ type: 'revive', f, x: f.x, z: f.z });
+    f.x = 0; f.z = 0; f.vx = 0; f.vz = 0; f.y = 5; f.vy = 0; f.guard = 2; f.dash = 0; f.slam = false;
+    return;
+  }
   f.alive = false;
   // whoever hit it last, not long ago, gets the credit
   const by = how === 'ringout' && !f.clone && m.time - f.hitAt < 3 ? f.lastHit : -1;
@@ -364,6 +464,11 @@ function collide(m, a, b) {
     if (other.giant > 0) k *= 1.6;
     if (other.guard > 0) k *= 2.0;
     if (other.dash > 0) k *= 2.1;
+    if (other.hidden > 0) k *= 1.7;     // hit out of nowhere
+    if (other.small > 0) k *= 0.6;
+    k *= frail(f);
+    if (other.counter > 0) k = Math.max(k, kick) * 2.4;
+    if (f.counter > 0) k = 0;
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
     if (f.anchor > 0) k *= ANCHOR;
     k *= grip(m, f) * force(other);
@@ -376,6 +481,8 @@ function collide(m, a, b) {
     if (f.y <= 0.05) f.vy = Math.min(9, 2 + k * 0.42);
   };
   push(a, b, -1); push(b, a, 1);
+  for (const f of [a, b]) if (f.counter > 0) { f.counter = 0; f.hidden = 0; m.events.push({ type: 'countered', x: f.x, z: f.z }); }
+  a.hidden = Math.min(a.hidden, 0.4); b.hidden = Math.min(b.hidden, 0.4);  // a hit gives you away
   const hx = a.x + nx * radius(a), hz = a.z + nz * radius(a);
   m.events.push({ type: 'hit', x: hx, z: hz, power: closing, a, b });
   if (critA) { a.flick = 0; m.events.push({ type: 'crit', f: a, x: hx, z: hz }); }
@@ -494,7 +601,7 @@ function stepBoss(m, dt) {
   if (b.state === 'wait') {
     if (b.t > 0) return;
     b.state = 'warn'; b.t = 3.2; b.x = 0; b.z = -0.8;
-    m.shots = []; m.bolts = [];
+    m.shots = []; m.bolts = []; m.traps = []; m.ice = []; m.walls = [];
     m.events.push({ type: 'boss-warn' });
   } else if (b.state === 'warn') {
     if (b.t > 0) return;
@@ -522,12 +629,12 @@ function stepHashi(m, dt) {
     m.hashiWait -= dt;
     if (clock > BUSY_HASHI) m.hashiWait = Math.min(m.hashiWait, 3);
     if (m.hashiWait > 0) return;
-    const prey = real(m);
+    const prey = real(m).filter(f => !(f.hidden > 0));
     const hands = Math.min(HASHI_WAVES.filter(t => clock >= t).length, prey.length);
     if (!hands) return;
     for (let i = 0; i < hands; i++) {
       const target = prey.splice(Math.floor(m.rand() * prey.length), 1)[0];
-      Object.assign(m.hashi[i], { state: 'warn', t: 1.7, target, x: target.x, z: target.z });
+      Object.assign(m.hashi[i], { state: 'warn', t: 1.7, target, x: target.x, z: target.z, by: -1 });
     }
     m.events.push({ type: 'warn', hands });
     return;
@@ -547,7 +654,7 @@ function stepHand(m, h, dt) {
     if (h.t > 0) return;
     let caught = null, bd = 1.0;
     for (const f of m.fighters) {
-      if (!f.alive) continue;
+      if (!f.alive || f.owner === h.by) continue;
       const d = len(f.x - h.x, f.z - h.z);
       if (d < bd && d < (person(m, f) ? 0.8 : 1.0)) { bd = d; caught = f; }
     }
@@ -592,7 +699,7 @@ function steerCpu(m, f, dt) {
   else if (!raid(m) && Math.max(Math.abs(f.x), Math.abs(f.z)) > 3 && m.rand() < L.care) { x = -f.x; z = -f.z; }
   else if (raid(m)) { x = m.boss.x - f.x; z = m.boss.z - f.z; }
   else {
-    const people = m.fighters.filter(o => o.alive && o.owner !== f.owner && person(m, o));
+    const people = m.fighters.filter(o => o.alive && o.owner !== f.owner && !(o.hidden > 0) && person(m, o));
     const foe = people.length && m.rand() < L.hunt ? people[0] : nearestEnemy(m, f);
     if (foe) {
       const out = len(foe.x, foe.z) || 1, lined = len(foe.x - f.x, foe.z - f.z) < 1.8 || m.level < 3;
@@ -612,7 +719,7 @@ export function step(m, dt) {
   const sudden = clock > SUDDEN_DEATH;
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    f.dash -= dt; f.guard -= dt; if (f.anchor > 0) f.anchor -= dt; f.big -= dt; f.giant -= dt;
+    f.dash -= dt; f.guard -= dt; if (f.anchor > 0) f.anchor -= dt; f.big -= dt; f.giant -= dt; f.hidden -= dt; f.counter -= dt; f.small -= dt;
     if (f.clone) {
       f.life -= dt;
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
@@ -634,10 +741,12 @@ export function step(m, dt) {
       const d = len(m.mochi.x - f.x, m.mochi.z - f.z) || 1;
       ax += (m.mochi.x - f.x) / d * 4; az += (m.mochi.z - f.z) / d * 4;
     }
+    const slip = m.ice.some(p => p.owner !== f.owner && len(f.x - p.x, f.z - p.z) < p.r);
+    if (slip) { ax = ax * 0.25 + f.x * 0.5; az = az * 0.25 + f.z * 0.5; }  // little grip, and drifting outward
     if (f.frozen > 0) { ax = 0; az = 0; }  // iced: no steering
     const air = f.y > 0 || f.vy > 0;  // anything above the floor still has to come down
     if (air) { ax = 0; az = 0; }
-    const damp = Math.exp(-(f.frozen > 0 && !air ? 3 : air || f.dash > 0 ? 0.25 : 1.1) * dt);
+    const damp = Math.exp(-(f.frozen > 0 && !air ? 3 : air || f.dash > 0 ? 0.25 : slip ? 0.05 : 1.1) * dt);
     f.vx = (f.vx + ax * dt) * damp; f.vz = (f.vz + az * dt) * damp;
     const sp = len(f.vx, f.vz);
     if (sp > 28) { f.vx *= 28 / sp; f.vz *= 28 / sp; }

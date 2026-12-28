@@ -214,6 +214,19 @@ function handle(e) {
     if (e.f === me()) pop(e.gift === 'big' ? '巨大化！' : '必殺、満タン！');
   } else if (e.type === 'freeze') {
     A.whoosh(); world.fx('ring', e.x, e.z, '#bfeaff', 1.3); world.burst(e.x, 0.5, e.z, 50, 4, '#dff6ff');
+  } else if (e.type === 'hook') {
+    A.whoosh(); A.taiko(0.8); world.fx('ring', e.x, e.z, '#9ab8ff', 1.2); pop('一本釣り！');
+    for (let i = 0; i <= 8; i++) world.burst(e.x + (e.tx - e.x) * i / 8, 0.6, e.z + (e.tz - e.z) * i / 8, 8, 1.5, '#cfe0ff');
+  } else if (e.type === 'quake') {
+    A.boom(); A.taiko(1); world.quake(); world.shake(1.5); freeze = 0.1; excited = 1.6; flash(); pop('ドンッ！');
+  } else if (e.type === 'shrink') {
+    A.whoosh(); world.fx('ring', e.x, e.z, '#d8a0ff', 1.1); world.burst(e.x, 0.5, e.z, 40, 4, '#e6c2ff');
+  } else if (e.type === 'countered') {
+    A.boom(); A.taiko(1); freeze = 0.15; world.shake(1.2); pop('倍返し！'); world.fx('ring', e.x, e.z, '#ffe027', 2); world.burst(e.x, 0.6, e.z, 90, 11, '#fff07a');
+  } else if (e.type === 'summon') {
+    A.warn(); caption('<b>お箸召喚</b>狙われたら、逃げろ', 1.3);
+  } else if (e.type === 'revive') {
+    A.special(); flash(); pop('七転び八起き！'); world.fx('pillar', 0, 0, '#ffd21f', 2); world.burst(e.x, 0.6, e.z, 60, 8, '#ffe27a');
   } else if (e.type === 'miss') {
     A.taiko(0.6); world.shake(0.25);
   } else if (e.type === 'vanish') {
@@ -380,7 +393,7 @@ function showPurse() {
   }
 }
 for (const b of document.querySelectorAll('.invite')) b.onclick = () => {
-  const url = location.origin + location.pathname;
+  const url = location.origin + location.pathname + "?v=2";
   window.open('https://line.me/R/share?text=' + encodeURIComponent(`おせちバトルロワイヤルで勝負しよう！ ${url}`), '_blank', 'noopener');
   if (G.share()) { A.win(); flash(); }
   showPurse(); if (!$('gacha').hidden) showGacha();
@@ -580,7 +593,7 @@ function hostLoop(r) {
     if (!wasOver) r.set('snap', JSON.stringify(snapshot()));
   }, 33));
 }
-const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'heat', 'gauge', 'dash', 'guard', 'big', 'giant', 'vortex', 'combo', 'frozen'];
+const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'heat', 'gauge', 'dash', 'guard', 'big', 'giant', 'vortex', 'combo', 'frozen', 'hidden', 'counter', 'small'];
 const round2 = v => Math.round(v * 100) / 100;
 function snapshot() {
   return {
@@ -589,6 +602,9 @@ function snapshot() {
     f: match.fighters.map(f => [f.kind, f.owner, +f.clone, +f.alive, +f.human, ...FIELDS.map(k => round2(f[k]))]),
     shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
     bolts: match.bolts.map(b => ({ x: round2(b.x), z: round2(b.z) })),
+    traps: match.traps.map(t => ({ x: round2(t.x), z: round2(t.z) })),
+    ice: match.ice.map(p => ({ x: round2(p.x), z: round2(p.z), r: p.r })),
+    walls: match.walls.map(w => ({ x: round2(w.x), z: round2(w.z), a: round2(w.a), half: w.half })),
     mochi: { on: match.mochi.on, x: round2(match.mochi.x), z: round2(match.mochi.z), y: round2(match.mochi.y), t: round2(match.mochi.t) },
     raided: round2(match.raided), boss: { y: round2(match.boss.y), phase: match.boss.phase, move: match.boss.move, mt: round2(match.boss.mt), tx: round2(match.boss.tx), tz: round2(match.boss.tz), hp: Math.ceil(match.boss.hp), beaten: match.boss.beaten, state: match.boss.state, t: round2(match.boss.t), x: round2(match.boss.x), z: round2(match.boss.z), vx: round2(match.boss.vx), vz: round2(match.boss.vz) },
     hashi: match.hashi.map(h => ({ state: h.state, t: round2(h.t), x: round2(h.x), z: round2(h.z), caught: h.caught ? h.caught.id : -1 })),
@@ -624,7 +640,7 @@ function receive(s) {
     FIELDS.forEach((k, j) => { if (k !== 'x' && k !== 'z') f[k] = v[j]; });
     f.to = { x: v[0], z: v[1] };
   });
-  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts; match.boss = s.boss; match.raided = s.raided; match.mochi = s.mochi;
+  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts; match.traps = s.traps || []; match.ice = s.ice || []; match.walls = s.walls || []; match.boss = s.boss; match.raided = s.raided; match.mochi = s.mochi;
   match.hashi = s.hashi.map(h => ({ ...h, caught: match.fighters[h.caught] }));
   match.over = s.over; match.winner = match.fighters[s.winner] || null;
   for (const [i, text] of s.ev) {
@@ -694,12 +710,22 @@ $('o-next').onclick = () => swap(1);
 $('o-start').onclick = () => { A.unlock(); A.taiko(); room?.begin?.(); };
 $('o-back').onclick = () => (room ? (quitRoom(), openOnline()) : !$('o-enter').hidden ? openOnline() : toTitle());
 $('o-invite').onclick = () => {
-  const url = `${location.origin}${location.pathname}?room=${room.code}`;
+  const url = `${location.origin}${location.pathname}?v=2&room=${room.code}`;
   const done = ok => note(ok ? '招待URLをコピーしました。友達に送ってください' : url);
   try { navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); } catch { done(false); }
 };
 
 // drawing
+// 雲隠れ: rivals cannot see you at all; you see yourself as a ghost
+function conceal(obj, hide, mine) {
+  const u = obj.userData;
+  if (!!u.hid === hide) return;
+  u.hid = hide;
+  if (!mine) { obj.visible = !hide; return; }
+  u.spin.traverse(o => {
+    for (const m of [].concat(o.material || [])) { m.transparent = hide; m.opacity = hide ? 0.35 : 1; m.needsUpdate = true; }
+  });
+}
 function pose(dt) {
   syncMeshes();
   match.fighters.forEach((f, i) => {
@@ -721,13 +747,14 @@ function pose(dt) {
         u.mark.position.y = (intro ? 2 : 1.6) + (still ? 0 : Math.sin(time * 7) * (intro ? 0.12 : 0.06));
       }
       u.ring.position.y = 0.06 - f.y / obj.scale.y;  // the spin mark stays on the floor
-      const size = (f.clone ? 0.68 : 1) * (f.giant > 0 ? 1.65 : f.big > 0 ? 1.3 : 1);
+      const size = (f.clone ? 0.68 : 1) * (f.giant > 0 ? 1.65 : f.big > 0 ? 1.3 : 1) * (f.small > 0 ? 0.65 : 1);
+      conceal(obj, f.hidden > 0, f === me());
       obj.scale.setScalar(obj.scale.x + (size - obj.scale.x) * Math.min(1, dt * 10));
       u.ring.material.opacity = phase === 'fight' ? Math.min(1, 0.7 + f.boost / 80) : 0.15;
       if (!still) u.ring.rotation.z -= rate * dt * 0.8;
       u.ring.scale.setScalar(S.KINDS[f.kind].r / 0.66);
-      u.shield.visible = f.guard > 0 || f.vortex > 0;
-      if (u.shield.visible) u.shield.material.color.set(f.vortex > 0 ? '#2fe39a' : '#ff6f9a');
+      u.shield.visible = (f.guard > 0 || f.vortex > 0 || f.counter > 0) && !(f.hidden > 0);
+      if (u.shield.visible) u.shield.material.color.set(f.counter > 0 ? '#ffe027' : f.vortex > 0 ? '#2fe39a' : '#ff6f9a');
       if (phase === 'fight' && f.frozen > 0) { u.spin.rotation.y = u.angle = 0; world.burst(f.x, 0.5, f.z, 2, 1, '#cfefff'); }
       if (phase === 'fight' && f.combo > 0) world.burst(f.x, 0.4, f.z, 3, 2, '#ff3b2f');
       if (phase === 'fight' && f.vortex > 0) {
@@ -743,6 +770,7 @@ function pose(dt) {
     }
   });
 
+  world.props(match.traps, match.ice, match.walls, time);
   world.boss(match.boss, time);
   world.mochi(match.mochi, time);
   if (phase === 'fight') for (const f of match.fighters) if (f.alive && f.heat >= S.HEAT_MAX && Math.random() < 0.7) world.burst(f.x, 0.3 + f.y, f.z, 4, 2.4, Math.random() < 0.5 ? '#ff4a12' : '#ffb020');
@@ -812,7 +840,7 @@ function tick(dt, draw = true) {
     $('boost').textContent = p.heat >= S.HEAT_MAX ? 'MAX！' : `${p.heat}／${S.HEAT_MAX}`;
     $('meters').classList.toggle('max', p.heat >= S.HEAT_MAX);
     btn.querySelector('i').style.height = p.gauge + '%';
-    const label = (p.gauge >= 100 ? '押せ！<br>' : '') + S.KINDS[p.kind].special.replace('の', 'の<br>');
+    const label = (p.gauge >= 100 ? '押せ！<br>' : '') + S.KINDS[p.kind].special;
     const span = btn.querySelector('span'); if (span.dataset.label !== label) { span.dataset.label = label; span.innerHTML = label; }
     btn.classList.toggle('ready', p.gauge >= 100);
     if (match.online && !room.host && performance.now() - lastSnap > 2500) caption('相手の通信を待っています…', 0.3);
@@ -820,7 +848,9 @@ function tick(dt, draw = true) {
     if (match.over && time > overAt) showResult();
   }
   pose(match.online && phase === 'fight' ? dt : g);
-  if (draw) {
+  // nothing to draw while a full screen picture or menu hides the room
+  const hidden = (phase === 'title' && !choosing) || ['intro', 'gacha', 'dex', 'ladder'].some(id => !$(id).hidden);
+  if (draw && !hidden) {
     const p = me();
     world.update(dt, time, {
       title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',

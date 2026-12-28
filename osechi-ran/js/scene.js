@@ -248,12 +248,33 @@ function bowl(g, outside, inside) {
 function gild(object) {
   object.traverse(o => {
     if (!o.isMesh) return;
-    const m = o.material = o.material.clone();
-    m.color.set('#ffcc33'); m.emissive?.set('#5c3a00'); m.metalness = 0.6; m.roughness = 0.2; m.envMapIntensity = 1.5;
+    const gilt = material => {
+      const m = material.clone();
+      m.color.set('#ffcc33'); m.emissive?.set('#5c3a00'); m.metalness = 0.6; m.roughness = 0.2; m.envMapIntensity = 1.5;
+      return m;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(gilt) : gilt(o.material);
   });
   return object;
 }
-const build = (kind, gold) => (gold ? gild(models[kind]()) : models[kind]());
+// a dish is built from up to ~100 small pieces: join those sharing a material, one draw call each
+function bake(dish) {
+  dish.updateMatrixWorld(true);
+  const by = new Map(), out = new THREE.Group();
+  dish.traverse(m => {
+    if (!m.isMesh) return;
+    if (Array.isArray(m.material)) {  // several materials on one piece: leave it whole
+      const kept = m.clone(false); m.matrixWorld.decompose(kept.position, kept.quaternion, kept.scale); out.add(kept); return;
+    }
+    const key = m.material.uuid + m.castShadow;
+    if (!by.has(key)) by.set(key, { material: m.material, shadow: m.castShadow, list: [] });
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    by.get(key).list.push(g.applyMatrix4(m.matrixWorld));
+  });
+  for (const { material, shadow, list } of by.values()) mesh(mergeGeometries(list), material, 0, 0, 0, out, shadow);
+  return out;
+}
+const build = (kind, gold) => { const dish = bake(models[kind]()); return gold ? gild(dish) : dish; };
 
 // small pictures for the picture book, drawn once on their own canvas
 let studio;
@@ -803,7 +824,8 @@ export function createScene(canvas) {
   }, [7, 6]);
   const floor = mesh(new THREE.PlaneGeometry(70, 60), mat('#ffffff', { map: tatami }), 0, -4.3, 4, scene, false);
   floor.rotation.x = -Math.PI / 2;
-  buildBox(scene);
+  const juBox = new THREE.Group(); buildBox(juBox); scene.add(juBox);
+  let jolted = 9;  // seconds since ちゃぶ台返し
 
   const WZ = -15.5;
   mesh(new THREE.PlaneGeometry(44, 24), mat('#4b2c1b'), 0, 6, WZ, scene, false);
@@ -910,6 +932,20 @@ export function createScene(canvas) {
     else if (kind === 'ball') addFx(ballGeo, color, x, 0.5, z, 0.4, t => { const r = size * (0.2 + Math.sqrt(t)); return [r, r, r]; });
     else addFx(pillarGeo, color, x, 3, z, 0.7, t => [size * 0.35 * (1 - t * 0.7), 6, size * 0.35 * (1 - t * 0.7)]);
   };
+  // things the new moves leave in the box: mines, ice and boards
+  const flat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+  const trapGeo = new THREE.CylinderGeometry(0.36, 0.42, 0.14, 24), dotGeo = new THREE.SphereGeometry(0.14, 12, 10), iceGeo = new THREE.CircleGeometry(1, 40), rimGeo = new THREE.RingGeometry(0.9, 1, 40), wallGeo = new THREE.BoxGeometry(1, 0.9, 0.22);
+  const trapMat = mat('#1b0f0a'), dotMat = new THREE.MeshBasicMaterial({ color: '#ff3b1f' }), iceMat = flat('#bfeaff', 0.5), rimMat = flat('#ffffff', 0.85), wallMat = mat('#c99b5a', { roughness: 0.5 }), edgeMat = mat('#e2b866', { metalness: 0.7, roughness: 0.3 });
+  const pool = make => { const all = []; return (list, place) => { while (all.length < list.length) { const o = make(); scene.add(o); all.push(o); } all.forEach((o, i) => { o.visible = i < list.length; if (o.visible) place(o, list[i]); }); }; };
+  const trapPool = pool(() => { const g = new THREE.Group(); g.add(new THREE.Mesh(trapGeo, trapMat)); const d = new THREE.Mesh(dotGeo, dotMat); d.position.y = 0.14; g.add(d); return g; });
+  const icePool = pool(() => { const g = new THREE.Group(); for (const [geo, m] of [[iceGeo, iceMat], [rimGeo, rimMat]]) { const o = new THREE.Mesh(geo, m); o.rotation.x = -Math.PI / 2; g.add(o); } return g; });
+  const wallPool = pool(() => { const g = new THREE.Group(); g.add(new THREE.Mesh(wallGeo, wallMat)); const top = new THREE.Mesh(wallGeo, edgeMat); top.scale.set(1.02, 0.14, 1.2); top.position.y = 0.5; g.add(top); return g; });
+  const props = (traps = [], ice = [], walls = [], time = 0) => {
+    trapPool(traps, (o, t) => { o.position.set(t.x, 0.08, t.z); o.children[1].scale.setScalar(1 + Math.sin(time * 10) * 0.25); });
+    icePool(ice, (o, p) => { o.position.set(p.x, 0.04, p.z); o.scale.set(p.r, 1, p.r); });
+    wallPool(walls, (o, w) => { o.position.set(w.x, 0.45, w.z); o.rotation.y = -w.a; o.scale.x = w.half * 2; });
+  };
+
   // thrown roe
   const pipMat = new THREE.MeshBasicMaterial({ color: '#ffe680' }), pipGeo = new THREE.SphereGeometry(0.22, 10, 8), pips = [];
   const setShots = shots => {
@@ -926,17 +962,17 @@ export function createScene(canvas) {
   let dist = 28;
   const MATCH_ELEV = 0.98;
   let level = 0, slowFrames = 0, frames = 0, last = 0;
-  // every two seconds, drop quality if most frames came in late
+  // every second or so, drop quality if many frames came in late
   function watchSpeed() {
     const now = performance.now(), gap = now - last; last = now;
     if (gap > 250 || level >= 2) return;
     frames++; if (gap > 22) slowFrames++;
-    if (frames < 120) return;
-    if (slowFrames > 50) { level++; bloom.enabled = level < 2; renderer.shadowMap.enabled = key.castShadow = level < 2; resize(); }
+    if (frames < 60) return;
+    if (slowFrames > 20) { level++; bloom.enabled = false; renderer.shadowMap.enabled = key.castShadow = level < 2; resize(); }
     frames = slowFrames = 0;
   }
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, [1.35, 1, 0.85][level]);
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, [1.2, 1, 0.85][level]);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     composer.setPixelRatio(dpr); composer.setSize(w, h);
     camera.aspect = w / h; camera.fov = 45; camera.updateProjectionMatrix();
@@ -1006,6 +1042,8 @@ export function createScene(canvas) {
     shake *= Math.exp(-7 * dt);
     camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
 
+    jolted += dt;
+    juBox.position.y = jolted < 0.7 ? Math.abs(Math.sin(jolted * 10)) * 2.86 * (1 - jolted / 0.7) : 0;
     lanterns.forEach((l, i) => l.rotation.z = Math.sin(time * 0.8 + i * 2) * 0.05);
     motes.rotation.y = time * 0.02;
     for (const p of people) {
@@ -1077,5 +1115,5 @@ export function createScene(canvas) {
   // which way the camera faces, so the stick can follow the screen
   const heading = () => Math.atan2(camera.position.x - look.x, camera.position.z - look.z);
 
-  return { heading, nameTag, mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { heading, nameTag, props, quake: () => { jolted = 0; }, mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
 }
