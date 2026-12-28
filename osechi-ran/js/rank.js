@@ -29,7 +29,7 @@ export const toNext = pt => { const n = RANKS[rankOf(pt) + 1]; return n ? `次�
 export function card(pt) {
   const i = rankOf(pt), next = RANKS[i + 1];
   const done = next ? (pt - RANKS[i][0]) / (next[0] - RANKS[i][0]) * 100 : 100;
-  return `<span class="step">ランク ${i + 1}／${RANKS.length}　レート <strong>${pt}</strong></span><b>${RANKS[i][1]}</b>`
+  return `<span class="step">ランク ${i + 1}／${RANKS.length}<u>レート <strong>${pt}</strong></u></span><b>${RANKS[i][1]}</b>`
     + `<span class="pips">${RANKS.map((r, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</span>`
     + `<span class="gauge"><i style="width:${done}%"></i></span>`
     + `<span class="next">${next ? `あと<strong>${next[0] - pt}</strong>で「${next[1]}」` : '最高位に到達'}</span>`;
