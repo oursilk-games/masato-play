@@ -10,7 +10,9 @@ const config = {
   projectId: 'osechi-battleroyale',
   appId: '1:507174597609:web:e9ad59dd903f953cb3d178',
 };
-const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// A room's word is three osechi: each letter stands for one of the twelve (the leading O pads it
+// to the four characters the database rules expect).
+export const LETTERS = 'ABCDEFGHJKLM';
 const LOBBY_FRESH = 45000;
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
 const DIRECT_WAIT = 9000;  // give up on a direct line after this long
@@ -31,7 +33,8 @@ async function connect() {
 
 const at = path => D.ref(db, path);
 const read = async path => (await D.get(at(path))).val();
-const code4 = () => Array.from({ length: 4 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+const code4 = () => 'O' + Array.from({ length: 3 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('');
+const profile = v => ({ kind: String(v.kind).slice(0, 11), pt: Number(v.pt) || 0, name: String(v.name || '').slice(0, 8) });
 
 // the whole offer or answer in one piece, so it takes a single write each way
 async function gathered(pc, description) {
@@ -121,7 +124,7 @@ class Host extends Room {
       const peer = { pc, channel };
       const ready = () => {
         this.peers[i] = peer;
-        this.direct[i] = { uid: seat.uid, kind: seat.kind, pt: seat.pt };
+        this.direct[i] = { uid: seat.uid, ...profile(this.fbSeats[i] || seat) };
         post(channel, 'mode', this.mode); post(channel, 'state', this.state);
         this.seated();
         onLost(pc, channel, () => this.drop(i, peer));
@@ -129,6 +132,7 @@ class Host extends Room {
       channel.onmessage = e => {
         const { k, v } = JSON.parse(e.data);
         if (k === 'input' && typeof v === 'string' && v.length < 80) { this.inputs[i] = v; this.heard(); }
+        if (k === 'me' && v && this.direct[i]) { Object.assign(this.direct[i], profile(v)); this.seated(); }
       };
       if (channel.readyState === 'open') ready(); else channel.onopen = ready;
     };
@@ -140,6 +144,12 @@ class Host extends Room {
     if (this.left || this.peers[i] !== peer) return;
     delete this.peers[i]; delete this.direct[i]; delete this.inputs[i]; delete this.fbSeats[i]; delete this.offers[i];
     if (this.online) for (const sub of ['seats', 'taken', 'input', 'rtc']) D.remove(at(`${this.path}/${sub}/${i}`)).catch(() => {});
+    this.seated();
+  }
+  // change your dish or name without leaving the room
+  update(fields) {
+    Object.assign(this.me, fields);
+    if (this.online) D.set(at(`${this.path}/seats/0`), this.me).catch(() => {});
     this.seated();
   }
   watch(sub, fn) {
@@ -197,7 +207,12 @@ class Host extends Room {
 }
 
 class Guest extends Room {
-  constructor(code, seat) { super(code, seat); this.direct = false; this.latest = {}; }
+  constructor(code, seat, me) { super(code, seat); this.direct = false; this.latest = {}; this.me = me; }
+  update(fields) {
+    Object.assign(this.me, fields);
+    if (this.direct) return post(this.channel, 'me', this.me);
+    for (const [k, v] of Object.entries(fields)) D.set(at(`${this.path}/seats/${this.seat}/${k}`), v).catch(() => {});
+  }
   guard() { D.onDisconnect(at(`${this.path}/seats/${this.seat}`)).remove(); }
   watch(sub, fn) {
     this.subs.set(sub, fn);
@@ -219,6 +234,7 @@ class Guest extends Room {
         this.direct = true; clearTimeout(giveUp); answered();
         this.unlisten();
         this.latest.host ||= true;
+        post(channel, 'me', this.me);
         D.onDisconnect(at(`${this.path}/seats/${this.seat}`)).cancel().catch(() => {}).then(() => { if (!this.left) D.goOffline(db); });
         onLost(pc, channel, () => { if (!this.left) this.emit('host', null); });
       }
@@ -242,12 +258,12 @@ class Guest extends Room {
   }
 }
 
-export async function create(kind, mode, pt) {
+export async function create(kind, mode, pt, name = '') {
   await connect();
   for (let i = 0; i < 5; i++) {
     const code = code4();
     if (await read(`rooms/${code}/host`)) continue;
-    const room = new Host(code, mode, { uid, kind, pt });
+    const room = new Host(code, mode, { uid, kind, pt, name });
     await D.set(at(room.path), room.record());
     room.guard(); room.open();
     return room;
@@ -255,7 +271,7 @@ export async function create(kind, mode, pt) {
   throw new Error('full');
 }
 
-export async function join(code, kind, pt) {
+export async function join(code, kind, pt, name = '') {
   await connect();
   code = code.trim().toUpperCase();
   if (!/^[A-Z0-9]{4}$/.test(code)) throw new Error('none');
@@ -264,9 +280,9 @@ export async function join(code, kind, pt) {
   if (state !== 'wait') throw new Error('busy');
   for (let seat = 1; seat < 4; seat++) {
     if (await read(`rooms/${code}/taken/${seat}`)) continue;  // held by someone on a direct line
-    const got = await D.runTransaction(at(`rooms/${code}/seats/${seat}`), cur => (cur ? undefined : { uid, kind, pt }), { applyLocally: false });
+    const got = await D.runTransaction(at(`rooms/${code}/seats/${seat}`), cur => (cur ? undefined : { uid, kind, pt, name }), { applyLocally: false });
     if (!got.committed) continue;
-    const room = new Guest(code, seat);
+    const room = new Guest(code, seat, { uid, kind, pt, name });
     await D.remove(at(`${room.path}/input/${seat}`)).catch(() => {});
     room.guard();
     room.reach().catch(e => console.warn(e));
@@ -276,12 +292,12 @@ export async function join(code, kind, pt) {
 }
 
 // strangers: join whoever is waiting, otherwise open a room and wait to be found
-export async function random(kind, pt) {
+export async function random(kind, pt, name = '') {
   await connect();
   const fresh = l => l && l.code && Date.now() - l.at < LOBBY_FRESH;
   const open = await read('lobby');
-  if (fresh(open)) try { return await join(open.code, kind, pt); } catch { /* it filled up or left */ }
-  const room = await create(kind, 'random', pt);
+  if (fresh(open)) try { return await join(open.code, kind, pt, name); } catch { /* it filled up or left */ }
+  const room = await create(kind, 'random', pt, name);
   let other = null;
   const stale = open?.code;
   const claim = await D.runTransaction(at('lobby'), cur => {
@@ -289,7 +305,7 @@ export async function random(kind, pt) {
     return { code: room.code, at: Date.now() };
   }, { applyLocally: false });
   if (!claim.committed && other) {
-    try { const joined = await join(other, kind, pt); await room.leave(); return joined; } catch { /* stay in our own */ }
+    try { const joined = await join(other, kind, pt, name); await room.leave(); return joined; } catch { /* stay in our own */ }
   }
   D.onDisconnect(at('lobby')).remove();
   return room;

@@ -95,8 +95,14 @@
   .panel button { display: block; width: 100%; margin: 10px 0 0; }
   .join { display: flex; gap: 8px; margin-top: 10px; }
   .join button { width: 34%; margin: 0; }
-  #o-code { flex: 1; min-width: 0; font: inherit; font-size: 24px; text-align: center; letter-spacing: .3em; text-transform: uppercase; background: #f4e8cf; color: #241008; border: 0; -webkit-user-select: text; user-select: text; }
-  #o-key { font-size: 18px; } #o-key b { display: block; font-size: 46px; letter-spacing: .25em; color: #ffd166; }
+  #online .panel { max-height: 96%; overflow-y: auto; }
+  .nick { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; margin: 4px 0 8px; }
+  #o-nick { width: 9em; font: inherit; font-size: 17px; text-align: center; background: #f4e8cf; color: #241008; border: 0; padding: 4px; -webkit-user-select: text; user-select: text; }
+  #o-slots { display: flex; justify-content: center; gap: 8px; margin: 6px 0; } #o-slots span { flex: 1; padding: 6px 0; border: 2px dashed rgba(226,184,102,.7); font-weight: 800; color: #ffd166; }
+  #o-foods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; } #o-foods button { padding: 7px 0; font-size: 14px; font-weight: 800; border: 2px solid; border-radius: 6px; background: rgba(20,8,3,.8); }
+  #o-join:disabled { opacity: .4; }
+  .mine { font-size: 12px; color: #e2b866; margin: 2px 0 8px; } .mine div { display: flex; justify-content: center; align-items: center; } .mine button { font-size: 26px; padding: 2px 20px; color: #f4e8cf; } .mine b { font-size: 24px; color: #f4e8cf; min-width: 5em; }
+  #o-key { font-size: 18px; } #o-key b { display: block; font-size: 26px; letter-spacing: .04em; color: #ffd166; margin: 2px 0; } #o-key small { display: block; font-size: 11px; opacity: .8; }
   #o-seats { list-style: none; margin: 10px 0; } #o-seats li { padding: 5px 0; border-bottom: 1px solid rgba(244,232,207,.25); } #o-seats li.me { color: #ffd166; }
   #o-note { min-height: 1.6em; margin-top: 10px; font-size: 14px; color: #e2b866; }
   #best, #rank { text-align: center; line-height: 1.35; }
@@ -262,18 +268,24 @@
   <div id="online" class="layer" hidden>
     <div class="panel">
       <h2 id="o-title">ネット対戦</h2>
+      <label class="nick">ニックネーム<input id="o-nick" maxlength="8" placeholder="なしでもOK" autocomplete="off"></label>
       <div id="o-menu">
         <button class="red" id="o-random">だれかと対戦</button>
-        <p class="who">友達から合言葉をもらった人</p>
-        <div class="join"><input id="o-code" maxlength="4" placeholder="合言葉" autocomplete="off" autocapitalize="characters"><button class="plain" id="o-join">この部屋に入る</button></div>
-        <div id="o-make">
-          <p class="who">自分が部屋を作る人</p>
-          <button class="plain" id="o-create">部屋を作る（合言葉を出す）</button>
-        </div>
+        <p class="who">友達と遊ぶ</p>
+        <button class="plain" id="o-create">部屋を作る（合言葉を出す）</button>
+        <button class="plain" id="o-word">合言葉で部屋に入る</button>
+      </div>
+      <div id="o-enter" hidden>
+        <p class="who">友達の合言葉を、順に3つ押す</p>
+        <div id="o-slots"><span></span><span></span><span></span></div>
+        <div id="o-foods"></div>
+        <button class="plain" id="o-erase">1つ消す</button>
+        <button class="red" id="o-join">この部屋に入る</button>
       </div>
       <div id="o-room" hidden>
         <div id="o-key"></div>
         <ul id="o-seats"></ul>
+        <div class="mine">自分の具<div><button id="o-prev" aria-label="前の具">〈</button><b id="o-kind"></b><button id="o-next" aria-label="次の具">〉</button></div><small id="o-skill"></small></div>
         <button class="red" id="o-start">はじめる</button>
         <button class="plain" id="o-invite">招待URLをコピー</button>
       </div>
@@ -286,7 +298,7 @@
     <div class="panel">
       <h2>ランク一覧</h2>
       <ul id="ladder-list"></ul>
-      <p>勝つと：一人用 +20点（連勝で最大 +40点）、知らない人 +40点<br>負けると：「勇猛果敢」までは −5点<br>その上は一人用 −10点、知らない人 −15点<br>友達との対戦は変わりません</p>
+      <p>レートは2000から。勝つと上がり、負けると下がります。<br>高くなるほど、上がりにくく、下がりやすくなります。<br>知らない人に勝つと2倍。友達との対戦は変わりません。</p>
       <button class="plain">とじる</button>
     </div>
   </div>

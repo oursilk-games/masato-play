@@ -867,5 +867,20 @@ export function createScene(canvas) {
     cake.position.set(o.x, o.y, o.z); cake.rotation.y = time * 2; halo.position.y = 0.05 - o.y; halo.scale.setScalar(1 + Math.sin(time * 7) * 0.12);
   };
 
-  return { mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
+  // another player's nickname, floating over their dish
+  const tags = new Map();
+  const nameTag = text => {
+    let m = tags.get(text);
+    if (!m) {
+      const map = canvasTex(256, 72, (g, w, h) => {
+        g.font = `800 40px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        g.lineWidth = 9; g.strokeStyle = '#1a0804'; g.strokeText(text, w / 2, h / 2, w - 12);
+        g.fillStyle = '#ffffff'; g.fillText(text, w / 2, h / 2, w - 12);
+      });
+      m = new THREE.SpriteMaterial({ map, depthTest: false, toneMapped: false }); tags.set(text, m);
+    }
+    const s = new THREE.Sprite(m); s.scale.set(2.2, 0.62, 1); s.position.y = 1.5; s.renderOrder = 11; return s;
+  };
+
+  return { nameTag, mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

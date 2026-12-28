@@ -59,6 +59,7 @@ function syncMeshes() {
 }
 function newMatch(made) {
   falling.length = 0;
+  for (const t of nameTags.splice(0)) t.removeFromParent();
   meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; m.userData.grabbed = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
   match = made || S.createMatch(S.ORDER[pick], round);
   match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
@@ -68,6 +69,11 @@ function newMatch(made) {
   world.serve(null, 0); for (const r of world.dangers) r.visible = false; world.boss(null); world.plate(null); $('alarm').hidden = $('raid').hidden = true; $('result').classList.remove('served', 'photo'); $('feast').hidden = true; 
 }
 
+const nameTags = [];
+const clean = s => String(s || '').replace(/[<>&"'`\n]/g, '').trim().slice(0, 8);
+let nick = ''; try { nick = clean(localStorage.getItem('osechi-name')); } catch { /* private mode */ }
+// the nickname of the person playing a dish, if they gave one
+const nameOf = f => (match.online && f.human ? match.names?.[f.owner] || '' : '');
 function toTitle() {
   quitRoom();
   phase = 'title'; round = 1; A.bgm(false); newMatch(); show('title');
@@ -207,7 +213,7 @@ function handle(e) {
     obj.userData.ring.visible = obj.userData.shield.visible = false;
     if (!e.f.clone) {
       A.out_(); world.shake(0.35); excited = 1.4;
-      const name = e.f.isPlayer ? 'あなた' : S.KINDS[e.f.kind].name + (e.f.human ? '（対戦相手）' : '');
+      const name = e.f.isPlayer ? 'あなた' : nameOf(e.f) || S.KINDS[e.f.kind].name + (e.f.human ? '（対戦相手）' : '');
       caption({ ringout: `${name}、場外。`, grab: `${name}は、つままれた。`, stop: `${name}の回転が、止まった。` }[e.type]);
       if (e.type === 'ringout') { slow = 0.7; focus = { x: e.x, z: e.z }; }
       // your own knock-out: the family roars
@@ -227,6 +233,7 @@ function handle(e) {
 }
 
 function showResult() {
+  $('back').textContent = '具を選ぶ';
   phase = 'result'; show('result');
   const beaten = match.boss.beaten;
   const won = beaten || match.winner === me();
@@ -235,8 +242,9 @@ function showResult() {
     won ? A.win() : A.lose();
     $('verdict').textContent = won ? '勝' : '敗';
     const w = match.winner;
-    $('story').textContent = won ? `「これ、うまいね。」\n言われたのは、${mine}。` : w ? `勝者は、${S.KINDS[w.kind].name}${w.human ? '' : '（CPU）'}。` : '勝ち残ったのは、CPUのおせちたち。';
-    $('again').textContent = roomMode === 'random' ? '次の相手を探す' : '同じ部屋でもう一番';
+    $('story').textContent = won ? `「これ、うまいね。」\n言われたのは、${mine}。` : w ? `勝者は、${nameOf(w) || S.KINDS[w.kind].name}${w.human ? '' : '（CPU）'}。` : '勝ち残ったのは、CPUのおせちたち。';
+    $('again').textContent = roomMode === 'random' ? '次の相手を探す' : '部屋にもどる（具も変えられる）';
+    $('back').textContent = roomMode === 'random' ? '具を選ぶ' : '部屋を抜ける';
   } else if (won) {
     A.win();
     if (!match.test && !beaten && round > store.get()) store.set(round);
@@ -316,7 +324,7 @@ function steer() {
 }
 $('special').addEventListener('pointerdown', e => { e.preventDefault(); A.unlock(); special(); });
 addEventListener('keydown', e => {
-  if (e.target === $('o-code')) return;
+  if (e.target.tagName === 'INPUT') return;
   if (phase !== 'fight' && phase !== 'ready') return;
   if (e.code === 'Space') e.preventDefault();
   if (ARROWS[e.code]) { e.preventDefault(); held.add(e.code); keyLean(); return; }
@@ -361,7 +369,7 @@ $('again').onclick = () => {
   if (match.online) return againOnline();
   round = match.won ? round + 1 : 1; toAim();
 };
-$('back').onclick = toTitle;
+$('back').onclick = () => toTitle();
 $('copy').onclick = () => {
   const done = ok => { $('copy').textContent = ok ? 'コピーした' : resultText; };
   try { navigator.clipboard.writeText(resultText).then(() => done(true), () => done(false)); } catch { done(false); }
@@ -376,8 +384,8 @@ $('mute').onclick = () => {
 const note = text => { $('o-note').textContent = text; };
 function openOnline(text = '') {
   phase = 'online'; A.bgm(false); show('online'); $('keys').hidden = true;
-  $('o-menu').hidden = false; $('o-room').hidden = true; $('o-title').textContent = 'ネット対戦';
-  note(text); $('o-make').hidden = $('o-code').value.trim().length > 0;
+  $('o-menu').hidden = false; $('o-room').hidden = $('o-enter').hidden = true; $('o-title').textContent = 'ネット対戦';
+  $('o-nick').value = nick; note(text);
 }
 function quitRoom() {
   timers.splice(0).forEach(clearInterval);
@@ -386,11 +394,11 @@ function quitRoom() {
 }
 async function enter(how, code) {
   A.unlock(); quitRoom();
-  note('接続しています…'); $('o-menu').hidden = true;
+  note('接続しています…'); $('o-menu').hidden = $('o-enter').hidden = true;
   try {
     net ||= await import('./net.js');
     const kind = S.ORDER[pick], pt = R.points();
-    const r = how === 'create' ? await net.create(kind, 'friend', pt) : how === 'join' ? await net.join(code, kind, pt) : await net.random(kind, pt);
+    const r = how === 'create' ? await net.create(kind, 'friend', pt, nick) : how === 'join' ? await net.join(code, kind, pt, nick) : await net.random(kind, pt, nick);
     if (phase !== 'online') { r.leave(); return; }
     attach(r);
   } catch (e) {
@@ -419,12 +427,14 @@ function showRoom() {
   const random = roomMode === 'random';
   $('o-menu').hidden = true; $('o-room').hidden = false;
   $('o-title').textContent = random ? '相手を探しています' : '友達と対戦';
-  $('o-key').innerHTML = random ? '' : `合言葉<b>${room.code}</b>`;
+  $('o-key').innerHTML = random ? '' : `合言葉<b>${wordOf(room.code)}</b><small>友達には、この3つを順に伝えてください</small>`;
+  $('o-kind').textContent = S.KINDS[S.ORDER[pick]].name; $('o-skill').textContent = `必殺「${S.KINDS[S.ORDER[pick]].special}」`;
   $('o-invite').hidden = random;
   $('o-start').hidden = random || !room.host;
   $('o-seats').innerHTML = [0, 1, 2, 3].map(i => {
     const p = seats[i], k = p && S.KINDS[p.kind];
-    return `<li class="${i === room.seat ? 'me' : ''}">${k ? `${k.name}　${R.rankName(p.pt)}　${i === room.seat ? '（あなた）' : ''}` : '空き（始まるとCPU）'}</li>`;
+    const who = k && clean(p.name);
+    return `<li class="${i === room.seat ? 'me' : ''}">${k ? `${who ? `<b>${who}</b>　` : ''}${k.name}　${R.rankName(p.pt)}${i === room.seat ? '（あなた）' : ''}` : '空き（始まるとCPU）'}</li>`;
   }).join('');
   note(random ? '少し待っても来なければ、CPUと始めます' : room.host ? '友達がそろったら「はじめる」' : '部屋を作った人が始めるのを待っています');
 }
@@ -438,9 +448,10 @@ function hostLoop(r) {
     const humans = [0, 1, 2, 3].map(i => !!seats[i]);
     const kinds = [0, 1, 2, 3].map(i => (S.KINDS[seats[i]?.kind] ? seats[i].kind : spare.pop()));
     const n = Date.now();
+    const names = [0, 1, 2, 3].map(i => clean(seats[i]?.name));
     r.closeLobby();
     r.set('input', null);
-    heardInput = []; seq = 0; feed = { n, kinds, humans, ev: [] };
+    heardInput = []; seq = 0; feed = { n, kinds, humans, names, ev: [] };
     startMatch(feed);
     r.set('snap', JSON.stringify(snapshot()));
     r.set('state', 'play'); roomState = 'play';
@@ -495,7 +506,7 @@ const FIELDS = ['x', 'z', 'y', 'vx', 'vz', 'boost', 'heat', 'gauge', 'dash', 'gu
 const round2 = v => Math.round(v * 100) / 100;
 function snapshot() {
   return {
-    n: feed.n, kinds: feed.kinds, humans: feed.humans, ev: feed.ev.map(x => [x.i, x.e]),
+    n: feed.n, kinds: feed.kinds, humans: feed.humans, names: feed.names, ev: feed.ev.map(x => [x.i, x.e]),
     time: round2(match.time), over: match.over, winner: match.winner ? match.winner.id : -1,
     f: match.fighters.map(f => [f.kind, f.owner, +f.clone, +f.alive, +f.human, ...FIELDS.map(k => round2(f[k]))]),
     shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
@@ -514,6 +525,8 @@ function startMatch(game) {
   $('hint').innerHTML = 'スティックで体当たり<br>直前にグッと倒すと会心'; $('hint').hidden = false;
   countdown = 2.4; said = 4; startsAt = performance.now() + 2400;
   updateCount();
+  match.names = (game.names || []).map(clean);
+  match.fighters.forEach((f, i) => { if (i !== room.seat && nameOf(f)) { const t = world.nameTag(nameOf(f)); meshes[i].add(t); nameTags.push(t); } });
   caption('<b>ネット対戦</b>赤い「あなた」が、自分の具。', 2.2);
 }
 // a guest: take in the host's report
@@ -558,6 +571,8 @@ function send(what) {
 function againOnline() {
   if (roomMode === 'random') { openOnline(); enter('random'); return; }
   phase = 'online'; show('online'); $('keys').hidden = true;
+  $('o-menu').hidden = $('o-enter').hidden = true; $('o-room').hidden = false;
+  room.update({ kind: S.ORDER[pick], pt: R.points() });
   if (room.host) { room.set('state', 'wait'); roomState = 'wait'; }
   showRoom();
   if (!room.host && roomState !== 'wait') note('部屋を作った人を待っています');
@@ -565,13 +580,41 @@ function againOnline() {
 $('online-open').onclick = () => { A.unlock(); openOnline(); };
 $('o-random').onclick = () => enter('random');
 $('o-create').onclick = () => enter('create');
-$('o-join').onclick = () => enter('join', $('o-code').value);
-// with a friend's word typed in, only joining is offered, so nobody makes a second room by mistake
-const typed = () => { $('o-make').hidden = $('o-code').value.trim().length > 0; };
-$('o-code').oninput = typed;
-$('o-code').onkeydown = e => { if (e.key === 'Enter') enter('join', $('o-code').value); };
+// A room's word is three osechi, picked by tapping: easy to say out loud, nothing to type.
+const LETTERS = 'ABCDEFGHJKLM';
+const dishOf = c => S.KINDS[S.ORDER[LETTERS.indexOf(c)]];
+const wordOf = code => [...code.slice(1)].map(c => dishOf(c)?.name || c).join('・');
+let word = '';
+function showWord() {
+  [...$('o-slots').children].forEach((slot, i) => { slot.textContent = word[i] ? dishOf(word[i]).name : '？'; });
+  $('o-join').disabled = word.length < 3;
+}
+S.ORDER.forEach((kind, i) => {
+  const b = document.createElement('button');
+  b.textContent = S.KINDS[kind].name; b.style.borderColor = S.KINDS[kind].color;
+  b.onclick = () => { if (word.length < 3) { word += LETTERS[i]; A.taiko(0.3); showWord(); } };
+  $('o-foods').append(b);
+});
+function openWord(code = '') {
+  word = code; showWord();
+  $('o-menu').hidden = true; $('o-enter').hidden = false;
+}
+$('o-word').onclick = () => openWord();
+$('o-erase').onclick = () => { word = word.slice(0, -1); showWord(); };
+$('o-join').onclick = () => enter('join', 'O' + word);
+$('o-nick').oninput = () => {
+  nick = clean($('o-nick').value);
+  try { localStorage.setItem('osechi-name', nick); } catch { /* private mode */ }
+  room?.update({ name: nick });
+};
+const swap = d => {
+  pick = (pick + d + S.ORDER.length) % S.ORDER.length; A.taiko(0.4);
+  room?.update({ kind: S.ORDER[pick] }); showRoom();
+};
+$('o-prev').onclick = () => swap(-1);
+$('o-next').onclick = () => swap(1);
 $('o-start').onclick = () => { A.unlock(); A.taiko(); room?.begin?.(); };
-$('o-back').onclick = () => (room ? (quitRoom(), openOnline()) : toTitle());
+$('o-back').onclick = () => (room ? (quitRoom(), openOnline()) : !$('o-enter').hidden ? openOnline() : toTitle());
 $('o-invite').onclick = () => {
   const url = `${location.origin}${location.pathname}?room=${room.code}`;
   const done = ok => note(ok ? '招待URLをコピーしました。友達に送ってください' : url);
@@ -718,7 +761,7 @@ world.resize();
 toTitle();
 // an invitation link lands on the join screen with the code filled in
 const invited = new URLSearchParams(location.search).get('room');
-if (invited) { openOnline('具を変えるなら「もどる」。「この部屋に入る」で参加します'); $('o-code').value = invited.slice(0, 4).toUpperCase(); typed(); }
+if (invited && /^O[A-M]{3}$/i.test(invited)) { openOnline('「この部屋に入る」で参加します'); openWord(invited.slice(1).toUpperCase()); }
 window.__ready = true;
 window.__game = { tick, special, get match() { return match; }, get phase() { return phase; } };
 requestAnimationFrame(frame);
