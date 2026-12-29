@@ -44,6 +44,8 @@ function hiss(freq, q, dur, gain) {
 
 export const taiko = (g = 0.9) => { tone(120, 0.55, g, 'sine', 45); hiss(220, 1, 0.12, g * 0.5); };
 const koto = (f, g = 0.12, delay = 0) => { tone(f, 1.1, g, 'triangle', f * 0.995, delay); tone(f * 2.01, 0.4, g * 0.35, 'sine', null, delay); };
+// one beat of the countdown; the last one, the call to fight, rings an octave higher
+export const count = last => { taiko(last ? 1 : 0.7); koto(last ? 1175 : 587, last ? 0.26 : 0.2); };
 export const clash = p => { hiss(2600 + Math.random() * 2000, 6, 0.09, Math.min(0.9, 0.15 + p * 0.09)); tone(900 + Math.random() * 500, 0.16, 0.08, 'square', 300); if (p > 6) taiko(0.7); };
 export const whoosh = () => hiss(900, 0.8, 0.18, 0.35);
 export const hop = () => tone(260, 0.18, 0.15, 'triangle', 620);
