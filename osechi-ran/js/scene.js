@@ -241,7 +241,7 @@ function bowl(g, outside, inside) {
   mesh(new THREE.CylinderGeometry(0.68, 0.4, 0.5, 40, 1, true), skin, 0, 0.35, 0, g);
   mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 32), skin, 0, 0.1, 0, g);
   mesh(new THREE.TorusGeometry(0.68, 0.035, 10, 48), lacquer('#e2b866', { metalness: 0.8 }), 0, 0.6, 0, g).rotation.x = Math.PI / 2;
-  mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.04, 40), lacquer(inside, { roughness: 0.2 }), 0, 0.53, 0, g);
+  mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.04, 40), food(inside, ['rgba(255,255,255,.4)', 'rgba(255,215,120,.3)'], { roughness: 0.05, envMapIntensity: 0.9 }, { n: 45, lo: 2, hi: 9 }), 0, 0.53, 0, g);
 }
 
 // a golden look: the same dish, every surface gilded (patterns stay)
@@ -301,6 +301,34 @@ export function portrait(kind, gold) {
   return (pictures[key] = r.domElement.toDataURL());
 }
 
+// food surfaces: flecks of colour, and a matching roughness you can see in the highlights
+const blots = (c, w, colors, n, lo, hi) => {
+  for (let i = 0; i < n; i++) {
+    c.fillStyle = colors[rnd() * colors.length | 0];
+    c.beginPath(); c.arc(rnd() * w, rnd() * w, lo + rnd() * (hi - lo), 0, 7); c.fill();
+  }
+};
+const bumps = (n, lo, hi, repeat) => {
+  const t = canvasTex(256, 256, (c, w) => {
+    c.fillStyle = '#808080'; c.fillRect(0, 0, w, w);
+    blots(c, w, ['rgba(255,255,255,.55)', 'rgba(0,0,0,.45)'], n, lo, hi);
+  }, repeat);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+};
+const food = (base, colors, extra = {}, { n = 700, lo = 0.6, hi = 3, paint, repeat } = {}) => lacquer('#ffffff', {
+  map: canvasTex(256, 256, (c, w) => { c.fillStyle = base; c.fillRect(0, 0, w, w); blots(c, w, colors, n, lo, hi); paint?.(c, w); }, repeat),
+  clearcoatRoughness: 0.08, ...extra,
+});
+// grill marks: soft dark-brown patches
+const toast = (c, w, n, color = '150,80,20') => {
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * w, y = rnd() * w, r = 10 + rnd() * 26, q = c.createRadialGradient(x, y, 0, x, y, r);
+    q.addColorStop(0, `rgba(${color},.65)`); q.addColorStop(1, `rgba(${color},0)`);
+    c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+};
+
 const models = {
   ebi() {
     const g = new THREE.Group();
@@ -338,6 +366,8 @@ const models = {
     const bean = lacquer('#1a0a10', { roughness: 0.16, envMapIntensity: 1.4 });
     for (const [x, y, z, s] of [[0, 0.46, 0.05, 1.15], [-0.34, 0.3, -0.22, 0.8], [0.35, 0.28, -0.2, 0.75]])
       mesh(new THREE.SphereGeometry(0.38, 32, 24), bean, x, y, z, g).scale.set(s, s * 0.95, s);
+    const leafGold = mat('#ffd36a', { metalness: 1, roughness: 0.25, emissive: '#5a3a00' });
+    for (let i = 0; i < 14; i++) { const a = rnd() * 7, u = rnd() * 0.9; mesh(new THREE.OctahedronGeometry(0.035), leafGold, Math.cos(a) * u * 0.3, 0.86 - u * u * 0.16, 0.05 + Math.sin(a) * u * 0.3, g, false).scale.y = 0.25; }
     mesh(new THREE.OctahedronGeometry(0.1), mat('#ffd36a', { metalness: 1, roughness: 0.2, emissive: '#5a3a00' }), 0, 0.9, 0, g);
     return g;
   },
@@ -373,6 +403,7 @@ const models = {
         c.lineTo(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r);
       }
       c.stroke();
+      blots(c, w, ['rgba(255,240,170,.6)', 'rgba(190,110,20,.35)'], 700, 0.8, 3);
     });
     const geo = new THREE.CylinderGeometry(0.66, 0.66, 0.62, 96, 1);
     const p = geo.attributes.position;
@@ -383,13 +414,14 @@ const models = {
       p.setX(i, x * k); p.setZ(i, z * k);
     }
     geo.computeVertexNormals();
-    const rim = lacquer('#b4600f', { roughness: 0.5 }), cut = lacquer('#ffffff', { map: swirl, roughness: 0.55, clearcoat: 0.4 });
+    const rim = food('#b4600f', ['rgba(90,40,0,.5)', 'rgba(235,160,50,.5)'], { roughness: 0.3 }, { n: 500, lo: 2, hi: 9 }),
+      cut = lacquer('#ffffff', { map: swirl, bumpMap: bumps(600, 1, 3), bumpScale: 2, roughness: 0.42, clearcoat: 0.6 });
     mesh(geo, [rim, cut, cut], 0, 0.42, 0, g);
     return g;
   },
   gomame() {
     const g = new THREE.Group();
-    const skin = lacquer('#6b3310', { roughness: 0.22, envMapIntensity: 1.2 }), eye = mat('#f1d9a0');
+    const skin = food('#6b3310', ['rgba(30,10,0,.5)', 'rgba(215,135,45,.55)'], { roughness: 0.12, envMapIntensity: 1.3 }, { n: 500 }), eye = mat('#f1d9a0');
     for (let i = 0; i < 6; i++) {
       const fish = new THREE.Group(), a = i / 6 * Math.PI * 2;
       const curve = new THREE.CatmullRomCurve3([V(-0.5, 0, 0.1), V(-0.15, 0.05, -0.05), V(0.2, 0.02, 0.05), V(0.45, 0, -0.08)]);
@@ -412,7 +444,9 @@ const models = {
       p.setXYZ(i, x * k, Math.max(-0.2, y * k * 0.72), z * k);
     }
     geo.computeVertexNormals();
-    mesh(geo, lacquer('#f2a900', { roughness: 0.32 }), 0, 0.22, 0, g);
+    mesh(geo, food('#f2a900', ['rgba(255,225,90,.6)', 'rgba(200,120,0,.35)'], { roughness: 0.18, bumpMap: bumps(900, 1, 4), bumpScale: 2 }, { lo: 2, hi: 8 }), 0, 0.22, 0, g);
+    const whole = food('#ffc21f', ['rgba(255,235,140,.6)', 'rgba(170,95,0,.4)'], { roughness: 0.14 }, { n: 300, lo: 2, hi: 7 });
+    for (const [x, z, a] of [[-0.42, 0.22, 0.6], [0.4, 0.3, -0.5]]) { const c = mesh(new THREE.SphereGeometry(0.21, 24, 18), whole, x, 0.5, z, g); c.scale.set(1.15, 0.8, 0.95); c.rotation.y = a; }
     const chestnut = lacquer('#ffd04a', { roughness: 0.2, emissive: '#3a2400' });
     mesh(new THREE.SphereGeometry(0.3, 24, 18), chestnut, 0.05, 0.72, 0, g).scale.set(1.1, 0.85, 1);
     mesh(new THREE.ConeGeometry(0.14, 0.2, 20), chestnut, 0.05, 0.98, 0, g);
@@ -427,7 +461,7 @@ const models = {
         c.beginPath(); c.arc(rnd() * w, rnd() * w, 2 + rnd() * 3, 0, 7); c.fill();
       }
     });
-    const m = lacquer('#ffffff', { map: grain, roughness: 0.25 });
+    const m = lacquer('#ffffff', { map: grain, roughness: 0.16, bumpMap: bumps(2600, 2, 4), bumpScale: 4 });
     for (const [x, y, a] of [[-0.18, 0.3, 0.45], [0.2, 0.42, -0.35]]) {
       const b = mesh(new THREE.SphereGeometry(0.4, 32, 20), m, x, y, 0, g);
       b.scale.set(0.72, 0.6, 1.75); b.rotation.y = a;
@@ -437,19 +471,28 @@ const models = {
   },
   konbu() {
     const g = new THREE.Group();
-    const weed = lacquer('#0f3a26', { roughness: 0.3 }), tie = mat('#e3c488', { roughness: 0.6 });
+    const weed = food('#0f3a26', ['rgba(0,15,5,.6)', 'rgba(60,110,60,.45)'], { roughness: 0.16, bumpMap: bumps(400, 3, 10), bumpScale: 3 }, { lo: 2, hi: 9 }), tie = mat('#e3c488', { roughness: 0.6 });
     const roll = new THREE.Group(); roll.position.y = 0.45; roll.rotation.z = Math.PI / 2; g.add(roll);
     mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.1, 40), weed, 0, 0, 0, roll);
-    for (const s of [-1, 1])
-      for (const r of [0.12, 0.24, 0.34])
-        mesh(new THREE.TorusGeometry(r, 0.025, 8, 32), mat('#2f7a52'), 0, s * 0.56, 0, roll, false).rotation.x = Math.PI / 2;
+    const face = food('#123f28', [], { roughness: 0.25 }, { n: 0, paint: (c, w) => {
+      c.strokeStyle = '#4f9a62'; c.lineWidth = 7; c.beginPath();
+      for (let a = 0; a < Math.PI * 8; a += 0.1) c.lineTo(w / 2 + Math.cos(a) * (34 + a * 3.6), w / 2 + Math.sin(a) * (34 + a * 3.6));
+      c.stroke();
+      c.fillStyle = '#c9793f'; c.beginPath(); c.arc(w / 2, w / 2, 34, 0, 7); c.fill();
+      blots(c, 100, ['rgba(255,190,130,.6)', 'rgba(110,50,20,.5)'], 0, 1, 2);
+    } });
+    for (const s of [-1, 1]) mesh(new THREE.CircleGeometry(0.39, 40), face, 0, s * 0.556, 0, roll, false).rotation.x = -s * Math.PI / 2;
     mesh(new THREE.TorusGeometry(0.42, 0.07, 10, 40), tie, 0, 0, 0, roll).rotation.x = Math.PI / 2;
     mesh(new THREE.TorusKnotGeometry(0.09, 0.035, 48, 8), tie, 0, 0.9, 0, g);
     return g;
   },
   tai() {
     const g = new THREE.Group();
-    const skin = lacquer('#e0443a', { roughness: 0.3 }), pale = lacquer('#ffd9c4', { roughness: 0.35 });
+    const skin = food('#e0443a', ['rgba(255,255,255,.7)'], { roughness: 0.22 }, { n: 90, lo: 0.5, hi: 1.4, paint: (c, w) => {
+      c.strokeStyle = 'rgba(140,20,15,.45)'; c.lineWidth = 2;
+      for (let y = 0; y < w; y += 13) for (let x = (y / 13 % 2) * 9; x < w; x += 18) { c.beginPath(); c.arc(x, y, 10, 0.2, Math.PI - 0.2); c.stroke(); }
+      toast(c, w, 9, '120,20,0');
+    } }), pale = lacquer('#ffd9c4', { roughness: 0.35 });
     const fish = new THREE.Group(); fish.position.y = 0.55; fish.rotation.z = 0.12; g.add(fish);
     mesh(new THREE.SphereGeometry(0.55, 32, 20), skin, 0, 0, 0, fish).scale.set(1.2, 0.78, 0.45);
     mesh(new THREE.SphereGeometry(0.5, 32, 20), pale, -0.03, -0.14, 0, fish).scale.set(1.18, 0.55, 0.47);
@@ -468,14 +511,15 @@ const models = {
     }
     const c = new THREE.Path(); c.absarc(0, 0, 0.09, 0, Math.PI * 2, true); shape.holes.push(c);
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.34, bevelSize: 0.035, bevelThickness: 0.035, curveSegments: 24 });
-    const m = lacquer('#e8d2a8', { roughness: 0.4 });
+    const m = food('#ecd6aa', ['rgba(150,100,50,.35)', 'rgba(255,248,225,.7)'], { roughness: 0.22 }, { n: 260, lo: 0.01, hi: 0.035, repeat: [1, 1], paint: null });
+    m.map.repeat.set(0.72, 0.72); m.map.offset.set(0.5, 0.5); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
     mesh(geo, m, 0, 0.55, 0, g).rotation.x = Math.PI / 2;
     mesh(geo, m, 0.08, 0.86, 0.05, g).rotation.set(Math.PI / 2 + 0.18, 0.1, 0.6);
     return g;
   },
   yatsu() {
     const g = new THREE.Group();
-    const skin = lacquer('#c99a68', { roughness: 0.5, clearcoat: 0.4 }), band = mat('#8a5a34');
+    const skin = food('#c99a68', ['rgba(120,70,30,.4)', 'rgba(250,220,170,.55)'], { roughness: 0.3, bumpMap: bumps(500, 2, 6), bumpScale: 1.5 }, { paint: (c, w) => { c.fillStyle = 'rgba(130,75,30,.22)'; for (let x = 0; x < w; x += 32) c.fillRect(x, 0, 9, w); } }), band = mat('#8a5a34');
     const bulb = (x, y, z, r) => {
       mesh(new THREE.SphereGeometry(r, 24, 18), skin, x, y, z, g).scale.y = 0.88;
       for (const h of [-0.3, 0.25]) mesh(new THREE.TorusGeometry(r * Math.sqrt(1 - h * h), 0.012, 6, 32), band, x, y + h * r * 0.88, z, g, false).rotation.x = Math.PI / 2;
@@ -493,16 +537,18 @@ const models = {
       const s = mesh(new THREE.BoxGeometry(0.75 - y * 0.35, 0.06, 0.07), i % 4 === 0 ? red : white, Math.cos(a) * r * 0.5, y, Math.sin(a) * r * 0.5, g);
       s.rotation.set((rnd() - 0.5) * 0.5, rnd() * Math.PI, (rnd() - 0.5) * 0.5);
     }
+    const yuzu = lacquer('#ffd83a', { roughness: 0.4 });
+    for (let i = 0; i < 9; i++) mesh(new THREE.BoxGeometry(0.19, 0.03, 0.035), yuzu, (rnd() - 0.5) * 0.3, 0.74 + rnd() * 0.08, (rnd() - 0.5) * 0.3, g).rotation.set(rnd() - 0.5, rnd() * 3, rnd() - 0.5);
     mesh(new THREE.SphereGeometry(0.1, 12, 10), lacquer('#ffd23a'), 0, 0.85, 0, g);
     for (const c of g.children) { c.position.multiplyScalar(1.3); c.scale.multiplyScalar(1.3); }
     return g;
   },
   kagami() {
-    const g = new THREE.Group(), rice = lacquer('#fbf6ea', { roughness: 0.55, clearcoat: 0.3 });
+    const g = new THREE.Group(), rice = food('#fbf6ea', ['rgba(255,255,255,.9)', 'rgba(210,195,165,.35)'], { roughness: 0.42, clearcoat: 0.5 }, { n: 900, lo: 0.4, hi: 2 });
     mesh(new THREE.BoxGeometry(1.05, 0.1, 1.05), lacquer('#b98a52'), 0, 0.05, 0, g);
     mesh(new THREE.SphereGeometry(0.62, 32, 20), rice, 0, 0.3, 0, g).scale.y = 0.45;
     mesh(new THREE.SphereGeometry(0.45, 32, 20), rice, 0, 0.66, 0, g).scale.y = 0.48;
-    mesh(new THREE.SphereGeometry(0.22, 24, 16), lacquer('#ff8a12', { roughness: 0.45 }), 0, 1.02, 0, g).scale.y = 0.85;
+    mesh(new THREE.SphereGeometry(0.22, 24, 16), lacquer('#ff8a12', { roughness: 0.3, bumpMap: bumps(1400, 1, 2.5), bumpScale: 2 }), 0, 1.02, 0, g).scale.y = 0.85;
     const leaf = mesh(new THREE.SphereGeometry(0.13, 16, 10), lacquer('#2f6b25'), 0.13, 1.2, 0, g); leaf.scale.set(1.4, 0.25, 0.7); leaf.rotation.z = 0.35;
     for (const s of [-1, 1]) mesh(new THREE.ConeGeometry(0.13, 0.42, 3), lacquer('#d6200f'), s * 0.42, 0.45, 0.42, g).rotation.z = s * 2.3;
     return g;
@@ -515,12 +561,12 @@ const models = {
     const beans = lacquer('#4a1612', { roughness: 0.3 });
     mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.04, 40), beans, 0, 0.53, 0, g);
     for (let i = 0; i < 40; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * 0.55; mesh(new THREE.SphereGeometry(0.05, 8, 6), beans, Math.cos(a) * d, 0.56, Math.sin(a) * d, g, false); }
-    const rice = lacquer('#fbf6ea', { roughness: 0.5 });
+    const rice = food('#fbf6ea', ['rgba(255,255,255,.8)'], { roughness: 0.35 }, { n: 200, paint: (c, w) => toast(c, w, 14) });
     for (const [x, z] of [[-0.2, 0.08], [0.22, -0.1]]) mesh(new THREE.SphereGeometry(0.23, 24, 16), rice, x, 0.64, z, g).scale.y = 0.7;
     return g;
   },
   sakura() {  // 花びら餅: a folded white mochi with pink showing through and a stick of burdock
-    const g = new THREE.Group(), white = lacquer('#fff0f2', { roughness: 0.6, clearcoat: 0.2 });
+    const g = new THREE.Group(), white = food('#fff0f2', ['rgba(255,255,255,.95)', 'rgba(255,170,190,.25)'], { roughness: 0.4, clearcoat: 0.5 }, { n: 800, lo: 0.4, hi: 2.4 });
     mesh(new THREE.SphereGeometry(0.6, 32, 22), white, 0, 0.3, 0, g).scale.set(1.1, 0.42, 1);
     mesh(new THREE.SphereGeometry(0.56, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), lacquer('#ffc9da', { roughness: 0.55 }), 0, 0.36, -0.1, g).scale.set(1.05, 0.6, 0.75);
     mesh(new THREE.SphereGeometry(0.24, 20, 12), lacquer('#ff5f8f'), 0, 0.5, 0.05, g).scale.set(1.3, 0.35, 0.8);
@@ -530,13 +576,16 @@ const models = {
   oden() {
     const g = new THREE.Group(), stick = lacquer('#d9b98a');
     mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8), stick, 0, 0.75, 0, g);
-    mesh(new THREE.SphereGeometry(0.26, 24, 16), lacquer('#f1e2bd', { roughness: 0.35 }), 0, 1.22, 0, g);
-    mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.34, 24), lacquer('#e6c178', { roughness: 0.3 }), 0, 0.75, 0, g);
-    mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.22, 3), lacquer('#8d8a80', { roughness: 0.45 }), 0, 0.3, 0, g).rotation.y = Math.PI;
+    mesh(new THREE.SphereGeometry(0.26, 24, 16), food('#f3e4bb', ['rgba(190,130,50,.3)', 'rgba(255,250,230,.6)'], { roughness: 0.12 }, { n: 200, lo: 3, hi: 12 }), 0, 1.22, 0, g);
+    mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.34, 24), food('#e2b465', ['rgba(255,235,180,.5)', 'rgba(150,85,20,.35)'], { roughness: 0.12 }, { n: 400, lo: 1, hi: 5, paint: (c, w) => {
+      c.strokeStyle = 'rgba(130,75,15,.55)'; c.lineWidth = 6;
+      for (const [a, b, d, e] of [[0.2, 0.2, 0.8, 0.8], [0.8, 0.2, 0.2, 0.8]]) { c.beginPath(); c.moveTo(a * w, b * w); c.lineTo(d * w, e * w); c.stroke(); }
+    } }), 0, 0.75, 0, g);
+    mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.22, 3), food('#8d8a80', ['rgba(30,28,25,.8)', 'rgba(215,210,195,.4)'], { roughness: 0.2 }, { n: 800, lo: 0.8, hi: 2.6 }), 0, 0.3, 0, g).rotation.y = Math.PI;
     return g;
   },
   tsukimi() {  // 金柑
-    const g = new THREE.Group(), skin = lacquer('#ffa012', { roughness: 0.3 }), leaf = lacquer('#2f6b25');
+    const g = new THREE.Group(), skin = food('#ffa012', ['rgba(255,205,60,.55)', 'rgba(220,100,0,.4)'], { roughness: 0.16, bumpMap: bumps(1500, 1, 2.6), bumpScale: 2 }, { n: 900 }), leaf = lacquer('#2f6b25');
     for (const [x, y, z] of [[-0.3, 0.35, 0.15], [0.32, 0.35, 0.12], [0, 0.68, -0.14]]) {
       mesh(new THREE.SphereGeometry(0.34, 24, 18), skin, x, y, z, g).scale.y = 1.12;
       mesh(new THREE.SphereGeometry(0.05, 8, 6), leaf, x, y + 0.39, z, g);
@@ -546,7 +595,7 @@ const models = {
   },
   ozoni() {
     const g = new THREE.Group(); bowl(g, '#1a0c0a', '#e9cf86');
-    mesh(new THREE.BoxGeometry(0.46, 0.2, 0.38), lacquer('#fbf6ea', { roughness: 0.5 }), -0.15, 0.62, 0.05, g).rotation.y = 0.5;
+    mesh(new THREE.BoxGeometry(0.46, 0.2, 0.38), food('#fbf6ea', ['rgba(255,255,255,.8)'], { roughness: 0.3 }, { n: 200, paint: (c, w) => toast(c, w, 9) }), -0.15, 0.62, 0.05, g).rotation.y = 0.5;
     mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 5), lacquer('#e8501c'), 0.28, 0.6, -0.1, g);
     mesh(new THREE.SphereGeometry(0.2, 12, 8), lacquer('#2f7a2a'), 0.1, 0.6, 0.3, g).scale.set(1.3, 0.3, 0.6);
     return g;
@@ -559,7 +608,7 @@ const models = {
       t.rotation.set(Math.PI / 2, 0, rnd() * 7);
     }
     const tail = lacquer('#e2461c');
-    const shrimp = mesh(new THREE.CapsuleGeometry(0.11, 0.6, 6, 12), lacquer('#e0a03c', { roughness: 0.5 }), 0.05, 0.72, 0.05, g); shrimp.rotation.set(0, 0.6, Math.PI / 2);
+    const shrimp = mesh(new THREE.CapsuleGeometry(0.11, 0.6, 6, 12), food('#e0a03c', ['rgba(255,220,130,.8)', 'rgba(165,90,10,.6)'], { roughness: 0.25, bumpMap: bumps(900, 2, 5), bumpScale: 4 }, { n: 600, lo: 2, hi: 5 }), 0.05, 0.72, 0.05, g); shrimp.rotation.set(0, 0.6, Math.PI / 2);
     mesh(new THREE.ConeGeometry(0.13, 0.2, 4), tail, -0.34, 0.74, 0.32, g).rotation.z = Math.PI / 2;
     return g;
   },
@@ -575,13 +624,13 @@ const models = {
   },
   mikan() {
     const g = new THREE.Group();
-    mesh(new THREE.SphereGeometry(0.62, 40, 28), lacquer('#ff8608', { roughness: 0.45 }), 0, 0.5, 0, g).scale.y = 0.8;
+    mesh(new THREE.SphereGeometry(0.62, 40, 28), food('#ff8608', ['rgba(255,175,40,.55)', 'rgba(210,75,0,.4)'], { roughness: 0.25, bumpMap: bumps(2200, 1, 2.6), bumpScale: 3 }, { n: 1200, lo: 0.8, hi: 2 }), 0, 0.5, 0, g).scale.y = 0.8;
     mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.1, 6), lacquer('#4c6b1c'), 0, 1.02, 0, g);
     const l = mesh(new THREE.SphereGeometry(0.28, 16, 10), lacquer('#2f6b25'), 0.25, 1.04, 0, g); l.scale.set(1.3, 0.14, 0.65); l.rotation.z = 0.25;
     return g;
   },
   kuwai() {
-    const g = new THREE.Group(), skin = lacquer('#7f9db4', { roughness: 0.4 });
+    const g = new THREE.Group(), skin = food('#7f9db4', ['rgba(60,80,100,.4)', 'rgba(220,235,240,.5)'], { roughness: 0.22 }, { n: 500, paint: (c, w) => { c.fillStyle = 'rgba(230,215,165,.45)'; c.fillRect(0, 0, w, w * 0.18); } });
     mesh(new THREE.SphereGeometry(0.55, 32, 22), skin, 0, 0.45, 0, g).scale.y = 0.85;
     for (const y of [0.3, 0.55]) mesh(new THREE.TorusGeometry(0.54 - (y - 0.3) * 0.2, 0.02, 6, 40), lacquer('#4c6478'), 0, y, 0, g).rotation.x = Math.PI / 2;
     const bud = new THREE.CatmullRomCurve3([V(0, 0.9, 0), V(0.05, 1.2, 0), V(0.3, 1.45, 0)]);
@@ -590,7 +639,7 @@ const models = {
     return g;
   },
   chorogi() {
-    const g = new THREE.Group(), red = lacquer('#e8324c', { roughness: 0.2 });
+    const g = new THREE.Group(), red = food('#e8324c', ['rgba(150,0,30,.45)', 'rgba(255,140,150,.5)'], { roughness: 0.1 }, { n: 500 });
     for (const [x, z, tilt] of [[-0.3, 0.1, 0.35], [0.3, 0.05, -0.35], [0, -0.25, 0]]) {
       const one = new THREE.Group(); one.position.set(x, 0, z); one.rotation.z = tilt; g.add(one);
       [0.2, 0.26, 0.24, 0.19, 0.13, 0.08].forEach((r, i) => mesh(new THREE.SphereGeometry(r, 18, 12), red, 0, 0.18 + i * 0.17, 0, one).scale.y = 0.62);
@@ -598,10 +647,10 @@ const models = {
     return g;
   },
   nishiki() {
-    const g = new THREE.Group(), yolk = lacquer('#ffd21f', { roughness: 0.6, clearcoat: 0.2 }), whites = lacquer('#fbf6e6', { roughness: 0.6, clearcoat: 0.2 });
+    const g = new THREE.Group(), yolk = lacquer('#ffd21f', { roughness: 0.6, clearcoat: 0.2 }), whites = food('#fbf6e6', ['rgba(255,255,255,.95)', 'rgba(215,200,160,.45)'], { roughness: 0.45, clearcoat: 0.3, bumpMap: bumps(1200, 1, 3), bumpScale: 2 }, { n: 900 });
     mesh(new THREE.BoxGeometry(1.0, 0.3, 0.85), whites, 0, 0.2, 0, g);
     mesh(new THREE.BoxGeometry(1.0, 0.3, 0.85), yolk, 0, 0.5, 0, g);
-    for (let i = 0; i < 90; i++) mesh(new THREE.IcosahedronGeometry(0.04, 0), yolk, (rnd() - 0.5) * 0.95, 0.67, (rnd() - 0.5) * 0.8, g, false);
+    for (let i = 0; i < 260; i++) mesh(new THREE.IcosahedronGeometry(0.028, 0), yolk, (rnd() - 0.5) * 0.95, 0.67, (rnd() - 0.5) * 0.8, g, false);
     return g;
   },
   hamaguri() {
@@ -610,14 +659,14 @@ const models = {
       c.fillStyle = '#d8bea6'; c.fillRect(0, 0, w, w);
       for (let y = 0; y < w; y += 14) { c.fillStyle = `rgba(110,70,50,${0.2 + rnd() * 0.5})`; c.fillRect(0, y, w, 3 + rnd() * 6); }
     });
-    const shell = lacquer('#ffffff', { map: grain, roughness: 0.2 });
+    const shell = lacquer('#ffffff', { map: grain, roughness: 0.14, bumpMap: bumps(700, 1, 3), bumpScale: 1.5 });
     mesh(new THREE.SphereGeometry(0.66, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2), shell, 0, 0.34, 0, g).scale.set(1.1, 0.65, 0.95);
     mesh(new THREE.SphereGeometry(0.66, 32, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), shell, 0, 0.24, 0, g).scale.set(1.1, 0.4, 0.95);
     mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 32), lacquer('#f2a58a'), 0, 0.29, 0, g).scale.set(1.08, 1, 0.93);
     return g;
   },
   buri() {  // a thick teriyaki fillet, silver skin along one side
-    const g = new THREE.Group(), glaze = lacquer('#b45a14', { roughness: 0.15 }), grill = lacquer('#4a1e04');
+    const g = new THREE.Group(), glaze = food('#b45a14', ['rgba(255,170,60,.45)', 'rgba(90,35,0,.4)'], { roughness: 0.08, envMapIntensity: 0.9, bumpMap: bumps(300, 4, 12), bumpScale: 2 }, { n: 300, lo: 2, hi: 8, paint: (c, w) => toast(c, w, 16, '70,25,0') }), grill = lacquer('#4a1e04');
     const fillet = mesh(new THREE.CapsuleGeometry(0.34, 0.75, 10, 28), glaze, 0, 0.3, 0, g); fillet.rotation.z = Math.PI / 2; fillet.scale.set(0.72, 1, 1.15);
     const silver = mesh(new THREE.CapsuleGeometry(0.1, 0.9, 6, 14), lacquer('#8c9ab8', { metalness: 0.7, roughness: 0.25 }), 0, 0.34, -0.33, g); silver.rotation.z = Math.PI / 2;
     for (const x of [-0.32, 0, 0.32]) mesh(new THREE.BoxGeometry(0.08, 0.03, 0.55), grill, x, 0.55, 0.04, g).rotation.y = 0.5;
@@ -627,16 +676,16 @@ const models = {
   awabi() {
     const g = new THREE.Group();
     mesh(new THREE.SphereGeometry(0.72, 32, 20), lacquer('#4a6a66', { metalness: 0.5, roughness: 0.2 }), 0, 0.2, 0, g).scale.set(1.1, 0.35, 0.85);
-    mesh(new THREE.SphereGeometry(0.55, 32, 20), lacquer('#d9b476', { roughness: 0.3 }), 0, 0.38, 0, g).scale.set(1.1, 0.45, 0.8);
+    mesh(new THREE.SphereGeometry(0.55, 32, 20), food('#dcb678', ['rgba(120,70,20,.35)', 'rgba(255,235,190,.55)'], { roughness: 0.1, bumpMap: bumps(400, 3, 9), bumpScale: 2 }, { n: 500, paint: (c, w) => toast(c, w, 10) }), 0, 0.38, 0, g).scale.set(1.1, 0.45, 0.8);
     for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.05, 0.06, 0.62), lacquer('#9a6a35'), -0.36 + i * 0.18, 0.63 - Math.abs(i - 2) * 0.04, 0, g).rotation.y = 0.35;
     return g;
   },
   ehou() {
     const g = new THREE.Group(), roll = new THREE.Group(); roll.position.y = 0.42; roll.rotation.y = 0.5; g.add(roll);
     const across = m => { m.rotation.z = Math.PI / 2; return m; };
-    across(mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.25, 36), lacquer('#14271c', { roughness: 0.6 }), 0, 0, 0, roll));
+    across(mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.25, 36), food('#14271c', ['rgba(0,0,0,.6)', 'rgba(70,110,70,.45)'], { roughness: 0.3, bumpMap: bumps(1800, 1, 3), bumpScale: 3 }, { n: 1200, lo: 0.8, hi: 2.5 }), 0, 0, 0, roll));
     for (const s of [-1, 1]) {
-      across(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 36), lacquer('#fbf8ee', { roughness: 0.6 }), s * 0.63, 0, 0, roll));
+      across(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 36), food('#f6f1e2', [], { roughness: 0.25, bumpMap: bumps(900, 3, 6), bumpScale: 3 }, { n: 0, paint: (c, w) => { for (let i = 0; i < 420; i++) { c.fillStyle = rnd() < 0.3 ? '#e2d9c0' : '#fffdf6'; c.beginPath(); c.ellipse(rnd() * w, rnd() * w, 9, 5, rnd() * 3, 0, 7); c.fill(); } } }), s * 0.63, 0, 0, roll));
       for (const [c, y, z] of [['#ffd23a', 0.1, 0], ['#3a9a3a', -0.08, 0.12], ['#e8402a', -0.08, -0.12], ['#8a4a1e', 0.03, 0.02]])
         mesh(new THREE.BoxGeometry(0.05, 0.14, 0.14), lacquer(c), s * 0.66, y, z, roll);
     }
