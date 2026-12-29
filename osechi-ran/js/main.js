@@ -100,7 +100,7 @@ function toTitle() {
   $('title').classList.toggle('choosing', choosing);
   $('soundhint').hidden = !A.locked();
   const k = S.KINDS[S.ORDER[pick]];
-  $('name').textContent = k.name;
+  $('name').textContent = k.name; $('name').classList.toggle('long', k.name.length > 6);
   $('skill').innerHTML = `ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}`;
   const pt = R.points();
   $('best').innerHTML = `${R.card(pt)}<span class="more">ランク一覧を見る ›</span>`;
@@ -198,7 +198,7 @@ function handle(e) {
   } else if (e.type === 'boss-down') {
     setTimeout(feastPicture, 400);
     A.boom(); A.win(); freeze = 0.25; slow = 1; focus = { x: e.x, z: e.z }; world.shake(1.8); flash(); pop('討伐成功！');
-    caption('<b>伊勢海老、討伐！</b>全員の勝ち。', 2.6);
+    caption('<b>いせえび、討伐！</b>全員の勝ち。', 2.6);
     for (const [c, n] of [['#ffd21f', 150], ['#ff4a2a', 90], ['#ffffff', 90]]) world.burst(e.x, 1, e.z, n, 13, c);
     world.fx('pillar', e.x, e.z, '#ffd27a', 2.6); world.fx('ring', e.x, e.z, '#ffd21f', 3.6);
   } else if (e.type === 'boss-move') {
@@ -212,7 +212,7 @@ function handle(e) {
     A.clash(9); freeze = 0.05; world.shake(0.8); pop('ドン！');
     world.fx('ring', e.x, e.z, '#ff8a3a', 1.2); world.burst(e.x, 0.6, e.z, 40, 8, '#ffd9a0');
   } else if (e.type === 'boss-leave') {
-    A.whoosh(); caption('<b>逃げられた…</b>伊勢海老は帰っていった。', 2);
+    A.whoosh(); caption('<b>逃げられた…</b>いせえびは帰っていった。', 2);
   } else if (e.type === 'crit') {
     A.boom(); freeze = 0.14; world.shake(1.1); world.fx('ring', e.x, e.z, '#ffffff', 1.6); world.burst(e.x, 0.6, e.z, 90, 11, '#fff6a8');
     if (e.f === me()) { pop('会心！'); flash(); }
@@ -328,7 +328,7 @@ function showResult() {
   const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', beaten ? 100 : 0);
   const pay = won || beaten ? G.WIN_PAY : 0;
   G.earn(pay); showPurse();
-  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（伊勢海老討伐）' : ''}</span>${pay ? `<span class="gift">+${pay}文（${G.PRICE}文でガチャ1回・いま${G.mon()}文）</span>` : ''}${R.card(r.after)}`;
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（いせえび討伐）' : ''}</span>${pay ? `<span class="gift">+${pay}文（${G.PRICE}文でガチャ1回・いま${G.mon()}文）</span>` : ''}${R.card(r.after)}`;
   resultText += `ランク「${R.rankName(r.after)}」`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   if (r.up > 0) { pop('昇格！'); A.win(); }
@@ -567,9 +567,11 @@ $('copy').onclick = () => {
 };
 $('mute').onclick = () => {
   A.unlock();
-  const m = A.toggle(); $('mute').textContent = m ? '音 なし' : '音 あり';
-  if (!m && phase === 'fight') A.bgm(true);
+  if (A.toggle() && phase === 'fight' && !A.fighting()) A.bgm(true);
+  showSound();
 };
+const showSound = () => { $('mute').textContent = ['音 なし', '音 小', '音 大'][A.soundLevel()]; };
+showSound();
 
 // ---- online ----
 const note = text => { $('o-note').textContent = text; };
