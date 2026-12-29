@@ -1,5 +1,6 @@
 // Battle rules only: no rendering, so balance can be tested in Node.
 export const HALF = 4.5;          // half width of the box
+export const RIM = 2;            // the walls only reach this high; above it you can fly out
 export const ESCAPE_SPEED = 27;  // hitting a wall faster than this = ring out
 export const BOOST_MAX = 50;     // percent
 export const BOSS_ODDS = 1 / 60;  // how often the Ise lobster crashes a match
@@ -46,34 +47,34 @@ export const LEVELS = [null,
 export const levelFor = streak => streak >= 4 ? 5 : streak >= 2 ? 4 : streak <= -5 ? 1 : streak <= -3 ? 2 : 3;  // wins (+) or losses (-) in a row
 
 export const KINDS = {
-  ebi:       { name: '海老',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.43, seek: 3.2 },
-  kuromame:  { name: '黒豆',     special: 'まめまめの爆撃', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.19, seek: 2.6 },
-  kamaboko:  { name: '蒲鉾',     special: '魔よけの波動', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す。発動中はほぼ吹っ飛ばない',       r: 0.70, mass: 1.60, seek: 2.4 },
-  datemaki:  { name: '伊達巻',   special: '知恵巻きの旋風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 2.19, seek: 2.3 },
+  ebi:       { name: 'えび',     special: '腰曲がりの猛進', luck: '長寿', color: '#ff6a26', desc: '炎をまとって一直線に突っ込む',       r: 0.68, mass: 1.75, seek: 3.2 },
+  kuromame:  { name: 'くろまめ',     special: 'まめまめの爆撃', luck: '健康で勤勉',       color: '#b56bff', desc: '小豆が四粒。ぶつかると爆発する',     r: 0.62, mass: 2.19, seek: 2.6 },
+  kamaboko:  { name: 'かまぼこ',     special: '魔よけの波動', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す。発動中はほぼ吹っ飛ばない',       r: 0.70, mass: 1.60, seek: 2.4 },
+  datemaki:  { name: 'だてまき',   special: '知恵巻きの旋風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 2.19, seek: 2.3 },
   gomame:    { name: 'ごまめ',   special: '豊作の連撃', luck: '五穀豊穣',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.10, seek: 3.0 },
-  kinton:    { name: '栗きんとん', special: '黄金の隕石', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.37, seek: 2.4 },
-  kazunoko:  { name: '数の子',   special: '子だくさんの乱舞', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を二連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.86, seek: 2.7 },
-  konbu:     { name: '昆布巻き', special: 'よろこびの渦潮', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.41, seek: 2.6 },
-  tai:       { name: '鯛',       special: 'おめでたの祝砲', luck: 'めでたさ',   color: '#ff5468', desc: '特大の祝い玉で相手を撃ち抜く',     r: 0.72, mass: 1.91, seek: 2.5 },
+  kinton:    { name: 'くりきんとん', special: '黄金の隕石', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.37, seek: 2.4 },
+  kazunoko:  { name: 'かずのこ',   special: '子だくさんの乱舞', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を二連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.86, seek: 2.7 },
+  konbu:     { name: 'こぶまき', special: 'よろこびの渦潮', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.41, seek: 2.6 },
+  tai:       { name: 'たい',       special: 'おめでたの祝砲', luck: 'めでたさ',   color: '#ff5468', desc: '特大の祝い玉で相手を撃ち抜く',     r: 0.72, mass: 1.91, seek: 2.5 },
   renkon:    { name: 'れんこん', special: '見通しの落雷',   luck: '先の見通し', color: '#6fd8ff', desc: '相手の頭上に雷を落とす',           r: 0.70, mass: 1.42, seek: 2.6 },
-  yatsu:     { name: '八頭',     special: '七転び八起き',   luck: '立身出世',   color: '#d9a06a', desc: '大きくなる。場外に落ちても一度だけ戻る',     r: 0.70, mass: 1.53, seek: 2.6, like: ['revive'] },
-  namasu:    { name: '紅白なます', special: '水引きの早業', luck: '家内安全',   color: '#ff9a8a', desc: '瞬時に回り込んで、外へ突き出す',   r: 0.66, mass: 1.05, seek: 2.6 },
+  yatsu:     { name: 'やつがしら',     special: '七転び八起き',   luck: '立身出世',   color: '#d9a06a', desc: '大きくなる。場外に落ちても一度だけ戻る',     r: 0.70, mass: 1.53, seek: 2.6, like: ['revive'] },
+  namasu:    { name: 'こうはくなます', special: '水引きの早業', luck: '家内安全',   color: '#ff9a8a', desc: '瞬時に回り込んで、外へ突き出す',   r: 0.66, mass: 1.05, seek: 2.6 },
   // seasonal dishes, won from the capsule toy
-  kagami:    { name: '鏡餅',     special: '鏡開きの大震撼', luck: '円満',     color: '#ffe9c0', desc: '高く跳んで落ち、そのまま大きくなる', r: 0.74, mass: 1.85, seek: 2.4 },
+  kagami:    { name: 'かがみもち',     special: '鏡開きの大震撼', luck: '円満',     color: '#ffe9c0', desc: '高く跳んで落ち、そのまま大きくなる', r: 0.74, mass: 1.85, seek: 2.4 },
   shiruko:   { name: 'おしるこ', special: '湯けむりの大波', luck: 'ほっこり', color: '#e0705a', desc: '周りを弾いて、熱々の粒を飛ばす',     r: 0.70, mass: 1.50, seek: 2.5 },
-  sakura:    { name: '花びら餅', special: '初釜の花吹雪',   luck: 'ご縁',     color: '#ff9ac2', desc: '花びらで引き寄せて、吹き飛ばす',     r: 0.66, mass: 1.30, seek: 2.8 },
+  sakura:    { name: 'はなびらもち', special: '初釜の花吹雪',   luck: 'ご縁',     color: '#ff9ac2', desc: '花びらで引き寄せて、吹き飛ばす',     r: 0.66, mass: 1.30, seek: 2.8 },
   oden:      { name: 'おでん',   special: '縮み汁',   luck: 'ぬくもり', color: '#e8a63a', desc: '相手を小さく、軽くする',   r: 0.72, mass: 1.45, seek: 2.8, like: ['shrink'] },
-  tsukimi:   { name: '金柑',     special: '金運の三つ子',   luck: '金冠',     color: '#ffa21f', desc: '三つに分かれて、ぶつかるとはじける', r: 0.68, mass: 1.60, seek: 2.6 },
-  ehou:      { name: '恵方巻',   special: '恵方の一本道',   luck: '福招き',   color: '#7ad06a', desc: '速く、長く、まっすぐ突き抜ける',     r: 0.70, mass: 1.55, seek: 3.0 },
-  ozoni:     { name: 'お雑煮',     special: '雲隠れ',   luck: '家族団らん', color: '#f3e3b5', desc: 'しばらく姿を消して、強くぶつかる', r: 0.70, mass: 1.45, seek: 2.6, like: ['hide'] },
-  soba:      { name: '年越しそば', special: 'お箸召喚', luck: '長寿延命',   color: '#c9a878', desc: '箸を呼んで、狙った相手をつまませる',     r: 0.70, mass: 1.40, seek: 2.8, like: ['tongs'] },
-  nanakusa:  { name: '七草がゆ',   special: '七草の大回し',   luck: '無病息災',   color: '#a8d86a', desc: '引き寄せながら、どっしり踏ん張る',     r: 0.72, mass: 1.55, seek: 2.4, like: ['konbu', 'kamaboko'] },
+  tsukimi:   { name: 'きんかん',     special: '金運の三つ子',   luck: '金冠',     color: '#ffa21f', desc: '三つに分かれて、ぶつかるとはじける', r: 0.68, mass: 1.60, seek: 2.6 },
+  ehou:      { name: 'えほうまき',   special: '恵方の一本道',   luck: '福招き',   color: '#7ad06a', desc: '速く、長く、まっすぐ突き抜ける',     r: 0.70, mass: 1.55, seek: 3.0 },
+  ozoni:     { name: 'おぞうに',     special: '雲隠れ',   luck: '家族団らん', color: '#f3e3b5', desc: 'しばらく姿を消して、強くぶつかる', r: 0.70, mass: 1.45, seek: 2.6, like: ['hide'] },
+  soba:      { name: 'としこしそば', special: 'お箸召喚', luck: '長寿延命',   color: '#c9a878', desc: '箸を呼んで、狙った相手をつまませる',     r: 0.70, mass: 1.40, seek: 2.8, like: ['tongs'] },
+  nanakusa:  { name: 'ななくさがゆ',   special: '七草の大回し',   luck: '無病息災',   color: '#a8d86a', desc: '引き寄せながら、どっしり踏ん張る',     r: 0.72, mass: 1.55, seek: 2.4, like: ['konbu', 'kamaboko'] },
   mikan:     { name: 'みかん',     special: 'つるつる氷',   luck: '子宝',       color: '#ff8a12', desc: '相手の足元を凍らせて、滑らせる',       r: 0.66, mass: 1.35, seek: 2.9, like: ['ice'] },
   kuwai:     { name: 'くわい',     special: '置き土産', luck: '立身出世',   color: '#8fb0c8', desc: '床に地雷を置く。踏んだ相手が吹っ飛ぶ',             r: 0.68, mass: 1.50, seek: 2.6, like: ['mine'] },
   chorogi:   { name: 'ちょろぎ',   special: 'ものまね', luck: '長生き',     color: '#ff5a6e', desc: '相手が最後に使った技をまねる',             r: 0.62, mass: 1.20, seek: 3.2, like: ['copy'] },
-  nishiki:   { name: '錦たまご',   special: 'ちゃぶ台返し',     luck: '財宝',       color: '#ffe266', desc: '重箱を跳ね上げて、みんなを宙に飛ばす',           r: 0.70, mass: 1.50, seek: 2.4, like: ['quake'] },
-  hamaguri:  { name: '蛤',         special: '仕切り板', luck: '良縁',       color: '#d9b8a0', desc: '板を立てて、身を守り、相手を跳ね返す',         r: 0.68, mass: 1.75, seek: 2.3, like: ['wall'] },
-  buri:      { name: '鰤',         special: '一本釣り', luck: '出世',       color: '#7a9ad8', desc: '近くの相手を引っかけ、後ろへ放り投げる',   r: 0.74, mass: 1.70, seek: 2.6, like: ['hook'] },
+  nishiki:   { name: 'にしきたまご',   special: 'ちゃぶ台返し',     luck: '財宝',       color: '#ffe266', desc: '重箱を跳ね上げて、みんなを宙に飛ばす',           r: 0.70, mass: 1.50, seek: 2.4, like: ['quake'] },
+  hamaguri:  { name: 'はまぐり',         special: '仕切り板', luck: '良縁',       color: '#d9b8a0', desc: '板を立てて、身を守り、相手を跳ね返す',         r: 0.68, mass: 1.75, seek: 2.3, like: ['wall'] },
+  buri:      { name: 'ぶり',         special: '一本釣り', luck: '出世',       color: '#7a9ad8', desc: '近くの相手を引っかけ、後ろへ放り投げる',   r: 0.74, mass: 1.70, seek: 2.6, like: ['hook'] },
   awabi:     { name: 'あわび',     special: '倍返し',     luck: '不老長寿',   color: '#6fe0c8', desc: '構えている間にぶつかった相手を、倍の力で弾く',         r: 0.72, mass: 1.60, seek: 2.4, like: ['counter'] },
 };
 export const ORDER = Object.keys(KINDS);
@@ -275,7 +276,7 @@ function perform(m, f, how) {
       const d = len(o.x, o.z), a = m.rand() * Math.PI * 2, ox = d > 0.3 ? o.x / d : Math.cos(a), oz = d > 0.3 ? o.z / d : Math.sin(a);
       const k = grip(m, o) * frail(o) * 15 / Math.sqrt(o.mass) * (o.anchor > 0 ? ANCHOR : 1);
       struck(m, o, f.owner);
-      o.vx = ox * k; o.vz = oz * k; o.vy = 16.3; o.y = Math.max(o.y, 0.06); o.dash = 0; o.combo = 0; o.slam = false;
+      o.vx = ox * k * 0.15; o.vz = oz * k * 0.15; o.vy = 18; o.y = Math.max(o.y, 0.06); o.dash = 0; o.combo = 0; o.slam = false;
     }
     m.events.push({ type: 'quake' });
   } else if (how === 'tongs') {
@@ -765,7 +766,12 @@ export function step(m, dt) {
     f.x += f.vx * dt * fast; f.z += f.vz * dt * fast;
 
     const lim = HALF - radius(f);
+    const held = co || f.guard > 0 || (person(m, f) && clock < GRACE);  // these never leave the box
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) {
+      if (!held) {
+        if (f.y > RIM) continue;  // nothing up here to stop it
+        if (Math.abs(f[p]) > HALF) { eliminate(m, f, 'ringout'); break; }  // came down outside
+      }
       if (Math.abs(f[p]) <= lim || f[p] * f[v] <= 0) continue;
       const limit = co ? 99 : (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (clock - SUDDEN_DEATH) * 0.025) : 1);
       const hold = person(m, f) ? (clock < GRACE ? 99 : FOOTING) : 1;

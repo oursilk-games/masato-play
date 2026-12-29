@@ -1,11 +1,17 @@
 // Effects are synthesised here; the music is title.mp3 and battle.mp3.
-let ctx, out, noise, timer, beat = 0, muted = false;
+let ctx, out, master, noise, timer, beat = 0;
+// sound level: 2 full, 1 quiet, 0 off; remembered on this device
+const LEVELS = [0, 0.3, 1];
+let level = 2; try { level = Number(localStorage.getItem('osechi-sound') ?? 2); } catch { /* private mode */ }
+if (!(level in LEVELS)) level = 2;
+let muted = level === 0;
 
 export function unlock() {
   try {
     if (!ctx) {
       ctx = new AudioContext();
-      out = ctx.createDynamicsCompressor(); out.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = LEVELS[level]; master.connect(ctx.destination);
+      out = ctx.createDynamicsCompressor(); out.connect(master);
       noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -21,7 +27,15 @@ function wake() {
 document.addEventListener('visibilitychange', wake);
 addEventListener('pagehide', () => { ctx?.suspend().catch(() => {}); });
 addEventListener('pageshow', wake);
-export function toggle() { muted = !muted; if (muted) bgm(false); mix(); return muted; }
+export const soundLevel = () => level;
+// full → quiet → off → full
+export function toggle() {
+  level = (level + 2) % 3; muted = level === 0;
+  try { localStorage.setItem('osechi-sound', level); } catch { /* private mode */ }
+  if (master) master.gain.value = LEVELS[level];
+  if (muted) bgm(false);
+  mix(); return level;
+}
 
 function env(gain, t, dur) {
   const g = ctx.createGain();
@@ -66,7 +80,7 @@ export const locked = () => !ctx || ctx.state !== 'running';
 function loop(buffer, gain) {
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = buffer; src.loop = true; g.gain.value = gain;
-  src.connect(g); g.connect(ctx.destination); src.start();
+  src.connect(g); g.connect(master); src.start();
   return { src, g };
 }
 const load = async file => {
@@ -81,6 +95,7 @@ export async function loadMusic() {
   try { battle = await load('battle.mp3'); } catch { /* no music is fine */ }
 }
 // the battle track starts from the top of each fight
+export const fighting = () => !!fight;
 export function bgm(on) {
   fight?.src.stop(); fight = null;
   if (on && !muted && battle) fight = loop(battle, 0.55);
