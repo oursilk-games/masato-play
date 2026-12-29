@@ -1,0 +1,29 @@
+# GitHub に変更が入ると、ゲームを Cloudflare Pages へ自動で送る。
+#   main の枝      → 本番 https://osechi-battle-royale.pages.dev/
+#   それ以外の枝   → 確認用の URL（本番は変わらない）
+# 必要な Secrets: CLOUDFLARE_API_TOKEN（Cloudflare Pages の Edit だけ）, CLOUDFLARE_ACCOUNT_ID
+name: ゲームを公開
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-${{ github.ref }}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ゲームのファイルだけを集める
+        run: |
+          src=.
+          [ -f osechi-ran/index.html ] && src=osechi-ran
+          mkdir -p "$RUNNER_TEMP/site"
+          cd "$src"
+          cp -r *.html page.css ads.txt og.jpg cover.jpg title.mp3 battle.mp3 js "$RUNNER_TEMP/site/"
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ${{ runner.temp }}/site --project-name=osechi-battle-royale --branch=${{ github.ref_name }}
