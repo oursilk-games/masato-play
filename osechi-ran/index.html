@@ -59,6 +59,21 @@
   #caption b { display: block; font-size: 34px; }
   #pop { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-size: 36px; font-weight: 800; color: #ffd166; }
   #pop.go { animation: pop .9s ease-out both; }
+  /* the countdown: a big number, a ring that empties with each beat, and a dark patch behind so it reads on the red box */
+  #countdown { position: absolute; top: 38%; left: 50%; width: 188px; height: 188px; margin: -94px 0 0 -94px; display: grid; place-items: center; place-content: center; pointer-events: none; z-index: 3; }
+  @media (max-height: 790px) { #countdown { top: 39%; scale: .86; } }
+  #countdown::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(18,4,2,.8) 50%, rgba(18,4,2,0)); }
+  #countdown svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  #countdown circle { fill: none; stroke: #ffd166; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 100; }
+  #countdown b { position: relative; font-size: 138px; line-height: 1; font-weight: 800; color: #fff3c4; -webkit-text-stroke: 10px #b3130a; paint-order: stroke fill; white-space: nowrap; filter: drop-shadow(0 5px 10px #000); }
+  #countdown.call b { font-size: 92px; color: #ffd166; } #countdown.call svg { display: none; }
+  #countdown.go b { animation: count var(--beat) ease-out both; }
+  #countdown.go circle { animation: ring var(--beat) linear both; }
+  #countdown.call.go { animation: call var(--beat) ease-in both; }
+  @keyframes count { 0% { transform: scale(1.9); opacity: 0; } 16% { transform: scale(1); opacity: 1; } 100% { transform: scale(.94); opacity: 1; } }
+  @keyframes ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 100; } }
+  @keyframes call { 0%, 55% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+  #hud:has(#alarm:not([hidden])) #countdown { visibility: hidden; }
   @keyframes pop { 0% { opacity: 0; transform: scale(2.2); } 15% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
   #stick { position: absolute; bottom: 2%; left: 50%; transform: translateX(-50%); width: 90px; height: 90px; border-radius: 50%; border: 2px solid rgba(244,232,207,.65); background: rgba(20,8,4,.4); pointer-events: auto; touch-action: none; }
   #stick b { position: absolute; left: 25px; top: 25px; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3d6, #b98d45); box-shadow: 0 4px 10px rgba(0,0,0,.6); }
@@ -289,6 +304,7 @@
     <div id="raid" hidden>伊勢海老の体力<div class="bar"><i id="raidbar"></i></div></div>
     <div id="cutin"><small></small><b></b></div>
     <div id="pop"></div>
+    <div id="countdown" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="100"/></svg><b></b></div>
     <div id="caption"></div>
     <div id="hint"></div>
     <div id="pad">
