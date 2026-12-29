@@ -101,6 +101,10 @@
   #cutin.go { animation: cut .9s cubic-bezier(.1,.9,.3,1) both; }
   #cutin.mine.go { animation-duration: 1.3s; }
   @keyframes cut { 0% { opacity: 0; translate: 100% 0; } 16% { opacity: 1; translate: 0 0; } 80% { opacity: 1; translate: -3% 0; } 100% { opacity: 0; translate: -100% 0; } }
+  /* seen from above, the box must stay clear: names and shouts go up over the counter */
+  #stage.topview #cutin { top: 11%; transform: none; padding: 1px 0 3px; }
+  #stage.topview #cutin small { font-size: 11px; } #stage.topview #cutin b { font-size: clamp(20px, 3.6vh, 28px) !important; }
+  #stage.topview #pop { top: 19%; font-size: 26px; }
   button.plain { border: 1px solid #8a6a44; background: rgba(20,8,3,.7); padding: 8px 22px; font-size: 16px; margin-top: 8px; }
   #online { display: flex; align-items: center; justify-content: center; background: rgba(10,4,2,.82); pointer-events: auto; }
   .panel { width: 84%; text-align: center; }

@@ -370,7 +370,7 @@ addEventListener('keydown', e => {
 // the next dish you own, going left or right
 const stepPick = d => { const have = G.owned(); do { pick = (pick + d + S.ORDER.length) % S.ORDER.length; } while (!have.includes(S.ORDER[pick])); };
 let follow3 = false; try { follow3 = localStorage.getItem('osechi-view') === 'follow'; } catch { /* private mode */ }
-const showView = () => { $('viewbtn').textContent = follow3 ? '視点：三人称' : '視点：上から'; };
+const showView = () => { $('stage').classList.toggle('topview', !follow3); $('viewbtn').textContent = follow3 ? '視点：三人称' : '視点：上から'; };
 showView();
 $('viewbtn').onclick = () => { $('viewbtn').blur(); follow3 = !follow3; try { localStorage.setItem('osechi-view', follow3 ? 'follow' : 'top'); } catch { /* private mode */ } showView(); };
 // the capsule toy and the picture book
