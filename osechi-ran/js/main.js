@@ -129,6 +129,7 @@ function handle(e) {
   } else if (e.type === 'hit') {
     const big = e.power > 6.5;
     tally.hits++;
+    for (const f of [e.a, e.b]) if (f.kind === 'kamaboko' && meshes[f.id]) meshes[f.id].userData.wob = 1;  // プルン
     world.burst(e.x, 0.5, e.z, Math.min(50, 6 + e.power * 4), 2 + e.power * 0.5, big ? '#fff2b0' : '#ff9a3c');
     A.clash(e.power);
     if (e.a.isPlayer || e.b.isPlayer || big) world.shake(Math.min(0.8, 0.12 + e.power * 0.05));
@@ -736,7 +737,8 @@ function pose(dt) {
       u.spin.rotation.y = phase === 'fight' ? u.angle : 0;
       u.tilt.rotation.set(f.vz * 0.02, 0, -f.vx * 0.02);
       const still = phase === 'title' && choosing;  // hold everything steady while you pick
-      const squash = still ? 0 : Math.sin(time * 14 + i * 2) * 0.025;
+      u.wob = Math.max(0, (u.wob || 0) - dt * 1.6);
+      const squash = still ? 0 : Math.sin(time * 14 + i * 2) * (f.kind === 'kamaboko' ? 0.06 : 0.025) + Math.sin(u.wob * 22) * u.wob * 0.28;
       u.tilt.scale.set(1 + squash, 1 - squash, 1 + squash);
       obj.position.set(f.x, f.y, f.z);
       if (u.mark) {

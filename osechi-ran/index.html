@@ -368,7 +368,10 @@
 </div>
 <script>
   // shown if the 3D library cannot load
-  window.addEventListener('error', function () { if (!window.__ready) document.getElementById('error').hidden = false; }, true);
+  window.addEventListener('error', function (e) {
+    if (/googlesyndication/.test((e.target && e.target.src) || '')) return;  // a blocked ad is not a broken game
+    if (!window.__ready) document.getElementById('error').hidden = false;
+  }, true);
 </script>
 <script type="module" src="./js/main.js"></script>
 </body>

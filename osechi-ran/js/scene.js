@@ -343,15 +343,24 @@ const models = {
   },
   kamaboko() {
     const g = new THREE.Group();
-    const half = (r, depth, material) => {
+    const grain = canvasTex(256, 256, (c, w) => {
+      c.fillStyle = '#fff6e8'; c.fillRect(0, 0, w, w);
+      for (let i = 0; i < 900; i++) {
+        c.fillStyle = rnd() < 0.5 ? `rgba(200,165,125,${0.1 + rnd() * 0.2})` : `rgba(255,255,255,${0.5 + rnd() * 0.5})`;
+        c.beginPath(); c.arc(rnd() * w, rnd() * w, 0.5 + rnd() * 2, 0, 7); c.fill();
+      }
+    });
+    const R = 0.54, soft = { roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 };
+    grain.repeat.set(1 / (2 * R), 1 / R); grain.offset.set(0.5, 0);  // cap UVs are the shape's own x/y
+    const half = (r, depth, round, material) => {
       const s = new THREE.Shape(); s.absarc(0, 0, r, 0, Math.PI, false); s.lineTo(r, 0);
-      const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3, curveSegments: 40 });
+      const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: round, bevelThickness: round, bevelSegments: 6, curveSegments: 48 });
       geo.translate(0, 0, -depth / 2);
-      return mesh(geo, material, 0, 0.2, 0, g);
+      return mesh(geo, material, 0, 0.1, 0, g);
     };
-    half(0.66, 0.46, lacquer('#e8436b', { roughness: 0.45 }));
-    half(0.54, 0.5, lacquer('#fff3e2', { roughness: 0.5, clearcoat: 0.5 }));
-    mesh(new THREE.BoxGeometry(1.44, 0.2, 0.66), mat('#ffffff', { map: wood('#c99457') }), 0, 0.11, 0, g);
+    half(0.66, 0.7, 0.07, lacquer('#e0255a', soft));
+    half(R, 0.86, 0.03, [lacquer('#ffffff', { map: grain, ...soft }), lacquer('#ff9db4', soft)]);
+    g.scale.setScalar(1.05);
     return g;
   },
   datemaki() {
