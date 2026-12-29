@@ -1,5 +1,6 @@
 // Battle rules only: no rendering, so balance can be tested in Node.
 export const HALF = 4.5;          // half width of the box
+export const RIM = 2;            // the walls only reach this high; above it you can fly out
 export const ESCAPE_SPEED = 27;  // hitting a wall faster than this = ring out
 export const BOOST_MAX = 50;     // percent
 export const BOSS_ODDS = 1 / 60;  // how often the Ise lobster crashes a match
@@ -275,7 +276,7 @@ function perform(m, f, how) {
       const d = len(o.x, o.z), a = m.rand() * Math.PI * 2, ox = d > 0.3 ? o.x / d : Math.cos(a), oz = d > 0.3 ? o.z / d : Math.sin(a);
       const k = grip(m, o) * frail(o) * 15 / Math.sqrt(o.mass) * (o.anchor > 0 ? ANCHOR : 1);
       struck(m, o, f.owner);
-      o.vx = ox * k; o.vz = oz * k; o.vy = 16.3; o.y = Math.max(o.y, 0.06); o.dash = 0; o.combo = 0; o.slam = false;
+      o.vx = ox * k * 0.15; o.vz = oz * k * 0.15; o.vy = 18; o.y = Math.max(o.y, 0.06); o.dash = 0; o.combo = 0; o.slam = false;
     }
     m.events.push({ type: 'quake' });
   } else if (how === 'tongs') {
@@ -765,7 +766,12 @@ export function step(m, dt) {
     f.x += f.vx * dt * fast; f.z += f.vz * dt * fast;
 
     const lim = HALF - radius(f);
+    const held = co || f.guard > 0 || (person(m, f) && clock < GRACE);  // these never leave the box
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) {
+      if (!held) {
+        if (f.y > RIM) continue;  // nothing up here to stop it
+        if (Math.abs(f[p]) > HALF) { eliminate(m, f, 'ringout'); break; }  // came down outside
+      }
       if (Math.abs(f[p]) <= lim || f[p] * f[v] <= 0) continue;
       const limit = co ? 99 : (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (clock - SUDDEN_DEATH) * 0.025) : 1);
       const hold = person(m, f) ? (clock < GRACE ? 99 : FOOTING) : 1;
