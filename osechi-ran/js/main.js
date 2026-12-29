@@ -211,6 +211,10 @@ function handle(e) {
   } else if (e.type === 'boss-hit') {
     A.clash(9); freeze = 0.05; world.shake(0.8); pop('ドン！');
     world.fx('ring', e.x, e.z, '#ff8a3a', 1.2); world.burst(e.x, 0.6, e.z, 40, 8, '#ffd9a0');
+  } else if (e.type === 'boss-rage') {
+    A.siren(); A.boom(); freeze = 0.12; world.shake(1.6); flash(); pop('本気！');
+    caption('<b>いせえび、激怒！</b>動きが速くなる', 2.4);
+    world.fx('ring', e.x, e.z, '#ff3b1f', 3.4); world.fx('pillar', e.x, e.z, '#ff5a2a', 2.2); world.burst(e.x, 0.8, e.z, 110, 11, '#ff4a2a');
   } else if (e.type === 'boss-leave') {
     A.whoosh(); caption('<b>逃げられた…</b>いせえびは帰っていった。', 2);
   } else if (e.type === 'crit') {

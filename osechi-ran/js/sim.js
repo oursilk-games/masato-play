@@ -494,14 +494,18 @@ function collide(m, a, b) {
 
 // A giant Ise lobster drops in the moment a rare raid match starts: everyone takes it on together.
 export const BOSS_R = 1.5;
-export const BOSS_HP = 460;
+export const BOSS_HP = 2300;
+const BOSS_STAY = 75;  // seconds before it goes home unbeaten
+const enraged = b => b.hp < BOSS_HP / 2;  // at half strength it stops holding back
 export const rig = { boss: false, hashi: 0 };  // for the owner's test matches: force the raid, or skip ahead for chopsticks
 export const raid = m => m.boss.state !== 'wait' && m.boss.state !== 'gone' && m.boss.state !== 'leave';
 
 function hurt(m, amount) {
   const b = m.boss;
   if (b.state !== 'rampage') return;
+  const calm = !enraged(b);
   b.hp = Math.max(0, b.hp - amount);
+  if (calm && enraged(b) && b.hp > 0) m.events.push({ type: 'boss-rage', x: b.x, z: b.z });
   if (b.hp > 0) return;
   b.state = 'down'; b.t = 2.2; b.beaten = true; b.y = 0; b.move = ''; b.phase = 'walk';
   m.shots = [];
@@ -510,7 +514,7 @@ function hurt(m, amount) {
 
 // Its four moves. Each is announced by a wind-up, so it can be dodged.
 export const BOSS_MOVES = { dash: '突進', press: 'のしかかり', spin: '大回転', bubble: '泡の乱れ撃ち' };
-const WIND = { dash: 0.9, press: 0.6, spin: 0.9, bubble: 0.7 };
+const WIND = { dash: 0.75, press: 0.55, spin: 0.75, bubble: 0.6 };
 const ACT = { dash: 1.0, press: 1.1, spin: 1.2, bubble: 1.1 };
 
 function fling(m, f, x, z, power) {
@@ -534,19 +538,19 @@ function bossPrey(m, b) {
 }
 
 function stepRampage(m, dt) {
-  const b = m.boss, lim = HALF - BOSS_R;
+  const b = m.boss, lim = HALF - BOSS_R, rage = enraged(b), pace = rage ? 7 : 5.5;
   for (const f of m.fighters) f.bonk -= dt;
   b.mt -= dt;
   const prey = bossPrey(m, b);
   if (b.phase === 'walk') {
-    if (prey) { const d = len(prey.x - b.x, prey.z - b.z) || 1; b.vx += (prey.x - b.x) / d * 14 * dt; b.vz += (prey.z - b.z) / d * 14 * dt; }
+    if (prey) { const d = len(prey.x - b.x, prey.z - b.z) || 1; b.vx += (prey.x - b.x) / d * 20 * dt; b.vz += (prey.z - b.z) / d * 20 * dt; }
     const sp = len(b.vx, b.vz);
-    if (sp > 4.5) { b.vx *= 4.5 / sp; b.vz *= 4.5 / sp; }
+    if (sp > pace) { b.vx *= pace / sp; b.vz *= pace / sp; }
     if (b.mt <= 0) {
       if (!b.queue.length) {  // all four, in a fresh order each round
         b.queue = Object.keys(BOSS_MOVES).map(k => [m.rand(), k]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
       }
-      b.move = b.queue.shift(); b.phase = 'wind'; b.mt = WIND[b.move]; b.waves = 0;
+      b.move = b.queue.shift(); b.phase = 'wind'; b.mt = WIND[b.move] * (rage ? 0.8 : 1); b.waves = 0;
       const t = prey || { x: 0, z: 0 };
       b.tx = Math.max(-lim, Math.min(lim, t.x)); b.tz = Math.max(-lim, Math.min(lim, t.z));
       m.events.push({ type: 'boss-move', move: b.move });
@@ -556,18 +560,18 @@ function stepRampage(m, dt) {
     if (b.mt <= 0) {
       b.phase = 'act'; b.mt = ACT[b.move];
       const dx = b.tx - b.x, dz = b.tz - b.z, d = len(dx, dz) || 1;
-      if (b.move === 'dash') { b.vx = dx / d * 13; b.vz = dz / d * 13; }
+      if (b.move === 'dash') { b.vx = dx / d * 18; b.vz = dz / d * 18; }
       if (b.move === 'press') { b.vx = dx / ACT.press; b.vz = dz / ACT.press; }
     }
   } else {
     if (b.move === 'press') b.y = Math.sin(Math.PI * Math.max(0, Math.min(1, 1 - b.mt / ACT.press))) * 6;
     if (b.move === 'spin') for (const f of m.fighters) {
-      if (len(f.x - b.x, f.z - b.z) < 3.4 + radius(f)) fling(m, f, b.x, b.z, 19);
+      if (len(f.x - b.x, f.z - b.z) < 3.4 + radius(f)) fling(m, f, b.x, b.z, 25);
     }
     if (b.move === 'bubble' && b.waves < 3 && b.mt <= ACT.bubble - b.waves * 0.4) {
-      for (let i = 0; i < 10; i++) {
-        const a = i / 10 * Math.PI * 2 + b.waves * 0.31;
-        m.shots.push({ x: b.x + Math.cos(a), z: b.z + Math.sin(a), vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, owner: -1, life: 1.2, power: 17, size: 1.9 });
+      for (let i = 0; i < 14; i++) {
+        const a = i / 14 * Math.PI * 2 + b.waves * 0.31;
+        m.shots.push({ x: b.x + Math.cos(a), z: b.z + Math.sin(a), vx: Math.cos(a) * 7, vz: Math.sin(a) * 7, owner: -1, life: 1.2, power: 23, size: 1.9 });
       }
       b.waves++;
       m.events.push({ type: 'boss-bubble', x: b.x, z: b.z });
@@ -575,10 +579,10 @@ function stepRampage(m, dt) {
     if (b.mt <= 0) {
       if (b.move === 'press') {
         b.y = 0; b.vx = b.vz = 0;
-        for (const f of m.fighters) if (len(f.x - b.x, f.z - b.z) < 3.2 + radius(f)) fling(m, f, b.x, b.z, 22);
+        for (const f of m.fighters) if (len(f.x - b.x, f.z - b.z) < 3.2 + radius(f)) fling(m, f, b.x, b.z, 28);
         m.events.push({ type: 'boss-press', x: b.x, z: b.z });
       }
-      b.phase = 'walk'; b.mt = 1.3; b.move = '';
+      b.phase = 'walk'; b.mt = rage ? 0.45 : 0.9; b.move = '';
     }
   }
   b.x += b.vx * dt; b.z += b.vz * dt;
@@ -586,7 +590,9 @@ function stepRampage(m, dt) {
   if (Math.abs(b.z) > lim) { b.z = Math.sign(b.z) * lim; b.vz *= -1; }
   if (b.y < 1.4) for (const f of m.fighters) {
     if (len(f.x - b.x, f.z - b.z) > BOSS_R + radius(f)) continue;
-    if (!fling(m, f, b.x, b.z, b.move === 'dash' && b.phase === 'act' ? 23 : 17)) continue;
+    const charge = b.move === 'dash' && b.phase === 'act';
+    if (!fling(m, f, b.x, b.z, charge ? 30 : 20)) continue;
+    if (charge) continue;  // run over by its charge: that is its hit, not yours
     // momentum, a full flame and a well-timed snap all hit it harder
     const crit = f.flick > 0, smash = f.heat >= HEAT_MAX;
     hurt(m, (9 + Math.min(10, f.boost * 0.2)) * (crit ? 1.7 : 1) * (smash ? 1.7 : 1));
@@ -611,7 +617,7 @@ function stepBoss(m, dt) {
     m.events.push({ type: 'boss-land', x: b.x, z: b.z });
   } else if (b.state === 'roar') {
     if (b.t > 0) return;
-    b.state = 'rampage'; b.t = 35; b.phase = 'walk'; b.mt = 1.5;
+    b.state = 'rampage'; b.t = BOSS_STAY; b.phase = 'walk'; b.mt = 1.5;
     m.events.push({ type: 'boss-fight' });
   } else if (b.state === 'rampage') {
     stepRampage(m, dt);
