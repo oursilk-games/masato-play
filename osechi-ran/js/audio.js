@@ -10,9 +10,17 @@ export function unlock() {
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    ctx.resume();
+    wake();
   } catch { ctx = null; }
 }
+// silent while the page is out of sight (another tab or app, screen off)
+function wake() {
+  if (!ctx) return;
+  (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
+}
+document.addEventListener('visibilitychange', wake);
+addEventListener('pagehide', () => { ctx?.suspend().catch(() => {}); });
+addEventListener('pageshow', wake);
 export function toggle() { muted = !muted; if (muted) bgm(false); mix(); return muted; }
 
 function env(gain, t, dur) {
