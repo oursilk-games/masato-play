@@ -35,7 +35,7 @@ const me = () => match.fighters[seat()];
 let choosing = false;  // on the title, or picking a dish
 let phase = 'title', pick = 0, round = 1, match = null, meshes = [], drag = null;
 let time = 0, freeze = 0, slow = 0, focus = null, overAt = 0, excited = 0, captionT = 0, popT = 0;
-let tally = { hits: 0, big: 0 }, resultText = '', countdown = 0, said = 4;
+let tally = { hits: 0, big: 0 }, resultText = '', countdown = 0, said = 4, settle = 0;
 
 const show = name => {
   for (const id of ['title', 'hud', 'result', 'online']) $(id).hidden = id !== name;
@@ -45,6 +45,14 @@ const show = name => {
 const caption = (html, sec = 1.8) => { $('caption').innerHTML = html; $('caption').style.opacity = 1; captionT = sec; };
 function pop(text) {
   const p = $('pop'); p.textContent = text; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go'); popT = 0.9;
+}
+
+// 3, 2, 1 and the call to fight, big in the middle of the screen
+function count(text, sec) {
+  const c = $('countdown');
+  c.querySelector('b').textContent = text;
+  c.classList.toggle('call', !Number(text)); c.style.setProperty('--beat', sec + 's');
+  c.hidden = false; c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
 }
 
 const spare = {};
@@ -77,7 +85,7 @@ function newMatch(made) {
   match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
   syncMeshes();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
-  world.setShots([]); $('cutin').classList.remove('go');
+  world.setShots([]); $('cutin').classList.remove('go'); $('countdown').hidden = true;
   world.serve(null, 0); for (const r of world.dangers) r.visible = false; world.boss(null); world.plate(null); $('alarm').hidden = $('raid').hidden = true; $('result').classList.remove('served', 'photo'); $('feast').hidden = true; 
 }
 
@@ -102,7 +110,7 @@ function toAim() {
   $('pad').hidden = false;
   $('hint').innerHTML = 'スティックで体当たり<br>直前にグッと倒すと会心';
   $('hint').hidden = false;
-  countdown = 2.4; said = 4;
+  countdown = 3; said = 4; settle = 3;
   updateCount();
   caption(`<b>第${'一二三四五六七八九十'[round - 1] || round}番</b>${round === 1 ? '' : '相手の目つきが変わった。'}`, 2.2);
 }
@@ -901,13 +909,15 @@ function tick(dt, draw = true) {
   if (freeze > 0) { freeze -= dt; g = 0; }
   else if (slow > 0) { slow -= dt; g = dt * 0.3; if (slow <= 0) focus = null; }
 
-  if (phase === 'ready') {
+  // the first frames of a match are slow while the dishes are prepared: count once they run smoothly
+  if (phase === 'ready' && !match.online && settle > 0) settle -= dt < 0.05 ? 1 : 0.25;
+  else if (phase === 'ready') {
     // online everyone counts on the wall clock, so slow phones still start together
     countdown = match.online ? (startsAt - performance.now()) / 1000 : countdown - dt;
-    const n = Math.ceil(countdown / 0.8);
-    if (n < said && n > 0) { said = n; pop(['', '一', '二', '三'][n]); A.taiko(0.6); }
+    const beat = match.online ? 0.8 : 1, n = Math.ceil(countdown / beat);
+    if (n < said && n > 0) { said = n; count(n, beat); A.count(); }
     if (countdown <= 0) {
-      phase = 'fight'; pop('勝負'); A.taiko(1); A.bgm(true);
+      phase = 'fight'; count('勝負！', 0.9); A.count(true); A.bgm(true);
       const f = match.fighters[0], a = Math.atan2(-f.z, -f.x) + (Math.random() - 0.5) * 1.2;
       if (!match.online) S.launch(match, Math.cos(a) * 6, Math.sin(a) * 6);
     }
