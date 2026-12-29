@@ -938,6 +938,7 @@ export function createScene(canvas) {
     for (let y = 0; y < w; y += 4) { g.fillStyle = `rgba(30,25,0,${0.1 + rnd() * 0.2})`; g.fillRect(0, y, w, 1.5); }
     g.fillStyle = '#201408'; g.fillRect(0, 0, w, 10); g.fillRect(0, 0, 10, w);
   }, [7, 6]);
+  const roomFrom = scene.children.length;  // everything added from here to the lanterns' glow is the room
   const floor = mesh(new THREE.PlaneGeometry(70, 60), mat('#ffffff', { map: tatami }), 0, -4.3, 4, scene, false);
   floor.rotation.x = -Math.PI / 2;
   const juBox = new THREE.Group(); buildBox(juBox); scene.add(juBox);
@@ -982,6 +983,46 @@ export function createScene(canvas) {
     family({ kimono: '#d0562a', obi: '#f0c048', hair: '#140b08', at: [7.4, -1], size: 0.85, tails: true }),
   ];
   for (const p of people) scene.add(p);
+
+  // the view changes as your winning run grows: the parlour, then fireworks, Mt Fuji at sunrise, outer space
+  const room = scene.children.slice(roomFrom).filter(o => !people.includes(o) && o !== juBox);
+  const dark = scene.background;
+  const sky = draw => canvasTex(512, 1024, draw);
+  const stars = (g, n, h) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.7})`; g.beginPath(); g.arc(rnd() * 512, rnd() * h, 0.6 + rnd() * 1.6, 0, 7); g.fill(); } };
+  const fill = (g, stops) => { const l = g.createLinearGradient(0, 0, 0, 1024); stops.forEach(([at, c]) => l.addColorStop(at, c)); g.fillStyle = l; g.fillRect(0, 0, 512, 1024); };
+  const views = [null,
+    () => sky(g => {  // fireworks
+      fill(g, [[0, '#05061c'], [0.5, '#1a1450'], [1, '#090616']]); stars(g, 120, 500);
+      for (const [x, y, r, c] of [[110, 150, 90, '#ff5a7a'], [400, 100, 110, '#ffd166'], [270, 260, 70, '#6ad8ff'], [60, 620, 60, '#9dff7a'], [460, 560, 70, '#d28cff']]) {
+        g.strokeStyle = c; g.lineWidth = 4; g.lineCap = 'round';
+        for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.35); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
+      }
+    }),
+    () => sky(g => {  // the first sunrise behind Mt Fuji
+      fill(g, [[0, '#3b4a9a'], [0.18, '#ff9a5a'], [0.3, '#ffe0a0'], [0.45, '#7a5a8a'], [1, '#24162e']]);
+      g.fillStyle = '#ff3a1c'; g.beginPath(); g.arc(256, 190, 100, 0, 7); g.fill();
+      g.fillStyle = '#28386e'; g.beginPath(); g.moveTo(-60, 400); g.lineTo(215, 175); g.lineTo(297, 175); g.lineTo(572, 400); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(215, 175); g.lineTo(297, 175); g.lineTo(352, 220); g.lineTo(315, 208); g.lineTo(286, 232); g.lineTo(254, 208); g.lineTo(222, 232); g.lineTo(196, 208); g.lineTo(160, 220); g.fill();
+    }),
+    () => sky(g => {  // outer space
+      fill(g, [[0, '#02010a'], [0.5, '#0a0626'], [1, '#02010a']]);
+      for (const [x, y, r, c] of [[380, 300, 260, '120,60,200'], [90, 720, 300, '30,90,190']]) { const n = g.createRadialGradient(x, y, 0, x, y, r); n.addColorStop(0, `rgba(${c},.55)`); n.addColorStop(1, `rgba(${c},0)`); g.fillStyle = n; g.fillRect(0, 0, 512, 1024); }
+      stars(g, 520, 1024);
+      const e = g.createRadialGradient(90, 150, 10, 110, 170, 90); e.addColorStop(0, '#9ad8ff'); e.addColorStop(0.6, '#2a68c8'); e.addColorStop(1, '#0a1c50');
+      g.fillStyle = e; g.beginPath(); g.arc(110, 170, 80, 0, 7); g.fill();
+      g.strokeStyle = '#d9b36a'; g.lineWidth = 7; g.beginPath(); g.ellipse(420, 110, 70, 18, -0.4, 0, 7); g.stroke();
+      g.fillStyle = '#c8894a'; g.beginPath(); g.arc(420, 110, 34, 0, 7); g.fill();
+    }),
+  ];
+  const painted = [];
+  let shown = 0;
+  function scenery(n) {
+    if (n === shown) return;
+    shown = n;
+    for (const o of room) o.visible = !n;
+    scene.background = n ? (painted[n] ||= views[n]()) : dark;
+    scene.fog.density = n ? 0 : 0.011;
+  }
 
   // drifting motes of light
   const dustGeo = new THREE.BufferGeometry();
@@ -1133,13 +1174,17 @@ export function createScene(canvas) {
     const behind = playing && view.follow && !view.reach ? view.watch : null;  // chopsticks: look at the whole table
     const fov = behind ? 54 : 45;
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
-    const elev = view.title ? 0.42 : behind ? 0.6 : playing ? MATCH_ELEV : 0.68;
+    // picking a dish: come in close on your own, with the box and the family behind it
+    const hero = view.hero;
+    const elev = hero ? 0.2 : view.title ? 0.42 : behind ? 0.6 : playing ? MATCH_ELEV : 0.68;
+    if (hero) camera.setViewOffset(1000 * camera.aspect, 1000, 0, 140, 1000 * camera.aspect, 1000); else if (camera.view?.enabled) camera.clearViewOffset();  // lifts the dish above the panel
     const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : behind ? (behind.x / HALF) * 0.55 : 0;
     // far enough that the near edge of the box still fits across a narrow screen
     const half = HALF + 0.55, fit = Math.max(22, half / (Math.tan(THREE.MathUtils.degToRad(22.5)) * camera.aspect) + half * Math.cos(MATCH_ELEV));
-    const away = behind ? dist * 0.74 : playing ? fit : dist * (view.title ? 0.95 : view.focus ? 0.55 : 1);
+    const away = hero ? dist * 0.48 : behind ? dist * 0.74 : playing ? fit : dist * (view.title ? 0.95 : view.focus ? 0.55 : 1);
     focus.set(0, 0.4, -1.2);
-    if (behind) focus.set(behind.x * 0.6, 0.2, behind.z * 0.55 - 0.5);
+    if (hero) focus.set(hero.x, 1.1, hero.z);
+    else if (behind) focus.set(behind.x * 0.6, 0.2, behind.z * 0.55 - 0.5);
     else if (playing) focus.set(0, 0, 0.9);  // sits a little high, clear of the stick
     else if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
     look.lerp(focus, 1 - Math.exp(-(playing ? 3 : 6) * dt));
@@ -1231,5 +1276,5 @@ export function createScene(canvas) {
   // which way the camera faces, so the stick can follow the screen
   const heading = () => Math.atan2(camera.position.x - look.x, camera.position.z - look.z);
 
-  return { heading, nameTag, props, quake: () => { jolted = 0; }, mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { scenery, heading, nameTag, props, quake: () => { jolted = 0; }, mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

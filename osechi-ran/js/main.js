@@ -68,6 +68,10 @@ function newMatch(made) {
   falling.length = 0;
   for (const t of nameTags.splice(0)) t.removeFromParent();
   meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; m.userData.grabbed = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
+  // the view behind the box follows your winning run (?wins=50 previews it on this computer)
+  const tried = ['localhost', '127.0.0.1'].includes(location.hostname) ? Number(new URLSearchParams(location.search).get('wins')) || 0 : 0;
+  const wins = Math.max(made ? 0 : round - 1, tried);
+  world.scenery(wins >= 50 ? 3 : wins >= 10 ? 2 : wins >= 3 ? 1 : 0);
   match = made || S.createMatch(S.ORDER[pick], round, Math.random, null, S.levelFor(streak.get()));
   if (!made) match.golds = [G.isGold(S.ORDER[pick])];
   match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
@@ -259,6 +263,7 @@ function handle(e) {
 }
 
 function showResult() {
+  const streakBefore = streak.get();
   if (!match.online && !match.test) streak.add(match.won || match.boss.beaten);
   $('back').textContent = '具を選ぶ';
   phase = 'result'; show('result');
@@ -294,6 +299,7 @@ function showResult() {
     $('story').textContent = `生まれつきの主役を、討ち取った。\n今年の「うまいね」は、全員のもの。`;
   }
   match.won = won;
+  offerKeep(won, streakBefore);
   // a loser's dish is served up, close and appetising
   // a won raid ends on a close-up of the feast
   const photo = beaten && feastPicture();
@@ -402,7 +408,7 @@ for (const b of document.querySelectorAll('.invite')) b.onclick = () => {
   showPurse(); if (!$('gacha').hidden) showGacha();
 };
 showPurse();
-$('gacha-open').onclick = () => { A.unlock(); showGacha(); $('gacha').hidden = false; };
+$('gacha-open').onclick = () => { A.unlock(); showGacha(); $('gacha').hidden = false; offerGift(); };
 $('g-close').onclick = () => { $('gacha').hidden = true; toTitle(); };
 $('g-draw').onclick = () => spin(1);
 $('g-ten').onclick = () => spin(10);
@@ -435,7 +441,7 @@ $('intro-ok').onclick = () => { A.taiko(0.6); $('intro').hidden = true; choosing
 $('to-top').onclick = () => { choosing = false; toTitle(); };
 $('prev').onclick = () => turn(-1);
 $('next').onclick = () => turn(1);
-$('start').onclick = () => { A.unlock(); A.taiko(); round = 1; toAim(); };
+$('start').onclick = () => { A.unlock(); A.taiko(); round = 1; endRun(); toAim(); };
 
 // Test buttons for the owner only. They appear after opening the site once with ?test=<secret word>;
 // the code holds just the word's hash, so reading it does not give the word away.
@@ -461,9 +467,92 @@ unlockTests();
 $('again').onclick = () => {
   A.unlock();
   if (match.online) return againOnline();
-  round = match.won ? round + 1 : 1; toAim();
+  if (!match.won && !match.saved) endRun();
+  round = match.won ? round + 1 : match.saved ? round : 1; toAim();
 };
 $('back').onclick = () => toTitle();
+// the key guide can be closed, and stays closed on this device
+const closeKeys = () => $('keys').classList.add('closed');
+try { if (localStorage.getItem('osechi-keys-closed')) closeKeys(); } catch { /* private mode */ }
+$('keys-close').onclick = () => { closeKeys(); try { localStorage.setItem('osechi-keys-closed', '1'); } catch { /* private mode */ } };
+
+// Keep a winning run after a loss by watching one rewarded video.
+// Ad switches. Both stay false until the ads are approved.
+// BANNER_ON: shows the banner spaces (.ad-slot in index.html); put the approved ad tags in them first.
+// REWARD_ON: turns on the two video rewards. ONLY after Google approves "H5 games ads" for this site.
+const BANNER_ON = false;
+const REWARD_ON = false;
+const KEEP_WAIT = 12 * 60 * 60 * 1000;  // once per run, and not again within 12 hours
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+const adTest = LOCAL && new URLSearchParams(location.search).has('adtest');  // placeholder ad, pretends three wins
+const keepRec = () => { try { return JSON.parse(localStorage.getItem('osechi-keep')); } catch { return null; } };
+const setKeepRec = r => { try { localStorage.setItem('osechi-keep', JSON.stringify(r)); } catch { /* private mode */ } };
+const canKeep = () => { const r = keepRec(); return !r || (r.ended && Date.now() - r.at >= KEEP_WAIT); };
+const endRun = () => { const r = keepRec(); if (r && !r.ended) setKeepRec({ ...r, ended: true }); };
+if (adTest) try { localStorage.removeItem('osechi-keep'); } catch { /* private mode */ }  // reload to try again
+if (REWARD_ON) window.adsbygoogle = window.adsbygoogle || [];
+$('stage').classList.toggle('ads-on', BANNER_ON || adTest);
+
+let adStreak = 0, adTimer = 0;
+function offerKeep(won, streakBefore) {
+  $('keep').hidden = true;
+  if (adTest && !won && round === 1) { round = 4; streakBefore = 3; }
+  adStreak = streakBefore;
+  if (won || match.online || match.test || round <= 1 || !canKeep()) return;
+  const lost = match;
+  const offer = play => {
+    $('keep').textContent = `動画広告を見て ${round - 1}連勝を守る`;
+    $('keep').hidden = false;
+    $('keep').onclick = () => { $('keep').hidden = true; play(); };
+  };
+  rewarded('keep-streak', '連勝を守れます', () => match === lost && phase === 'result', offer, () => keepRun(lost));
+}
+// offer(play) is called only when an ad is ready; reward() only when it was watched to the end
+function rewarded(name, gain, valid, offer, reward) {
+  if (REWARD_ON) {
+    window.adsbygoogle.push({
+      type: 'reward', name,
+      beforeReward: showAdFn => { if (valid()) offer(showAdFn); },
+      beforeAd: () => A.bgm(false),
+      adViewed: reward,
+      adDismissed: () => {},
+    });
+  } else if (adTest) offer(() => mockAd(gain, reward, () => offer(() => rewarded(name, gain, valid, offer, reward))));
+}
+// one more お年玉 for a video, up to GIFT_MAX a day
+const GIFT_MAX = 3;
+const giftRec = () => { const day = new Date().toDateString(); try { const r = JSON.parse(localStorage.getItem('osechi-adgift')); if (r?.day === day) return r; } catch { /* private mode */ } return { day, n: 0 }; };
+function offerGift() {
+  const b = $('g-ad'), left = GIFT_MAX - giftRec().n;
+  b.hidden = true;
+  if (left <= 0) return;
+  rewarded('otoshidama', 'お年玉がもらえます', () => !$('gacha').hidden, play => {
+    b.textContent = `動画を見て お年玉1枚（今日あと${left}回）`;
+    b.hidden = false;
+    b.onclick = () => { b.hidden = true; play(); };
+  }, () => {
+    try { localStorage.setItem('osechi-adgift', JSON.stringify({ day: giftRec().day, n: giftRec().n + 1 })); } catch { /* private mode */ }
+    G.gift(1); A.win(); flash(); showGacha(); offerGift();
+  });
+}
+function keepRun(lost) {
+  if (match !== lost || phase !== 'result') return;
+  match.saved = true;
+  setKeepRec({ at: Date.now(), ended: false });
+  try { localStorage.setItem('osechi-streak', adStreak); } catch { /* private mode */ }
+  $('again').textContent = `${round - 1}連勝のまま再挑戦`;
+}
+// stand-in for the video, for trying the flow before the real ads are approved
+function mockAd(gain, reward, closedEarly) {
+  let left = 3;
+  const count = () => { $('ad-left').textContent = left > 0 ? `あと${left}秒で${gain}` : '見終わりました。×で閉じてください'; };
+  $('adwall').hidden = false; count();
+  clearInterval(adTimer); adTimer = setInterval(() => { if (--left <= 0) clearInterval(adTimer); count(); }, 1000);
+  $('ad-close').onclick = () => {
+    clearInterval(adTimer); $('adwall').hidden = true;
+    if (left <= 0) reward(); else closedEarly();  // closed early: no reward
+  };
+}
 $('copy').onclick = () => {
   const done = ok => { $('copy').textContent = ok ? 'コピーした' : resultText; };
   try { navigator.clipboard.writeText(resultText).then(() => done(true), () => done(false)); } catch { done(false); }
@@ -746,6 +835,7 @@ function pose(dt) {
       if (u.mark) {
         // the name tag introduces you, then gets out of the way and leaves a small arrow
         const intro = phase !== 'fight' || match.time < 2.5;
+        u.mark.visible = !still;  // the name is written under the dish while you pick
         u.mark.children[2].visible = intro;
         u.mark.scale.setScalar(intro ? 1 : 0.55);
         u.mark.position.y = (intro ? 2 : 1.6) + (still ? 0 : Math.sin(time * 7) * (intro ? 0.12 : 0.06));
@@ -857,7 +947,7 @@ function tick(dt, draw = true) {
   if (draw && !hidden) {
     const p = me();
     world.update(dt, time, {
-      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
+      title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, hero: phase === 'title' && choosing ? p : null, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
       follow: follow3, watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
   }

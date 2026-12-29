@@ -216,6 +216,21 @@
   #keys kbd { display: inline-block; font: 700 12px/1.6 monospace; min-width: 22px; padding: 0 6px; margin-right: 3px; text-align: center; border: 1px solid #cdb993; border-bottom-width: 3px; border-radius: 4px; }
   @media (min-aspect-ratio: 11/10) { #keys { left: auto; bottom: auto; right: calc(50% + 31vh + 14px); top: 50%; transform: translateY(-50%); font-size: 15px; } }
   .pc #hint { display: none; }
+  /* ad space (draft) */
+  .ad-slot { width: 320px; max-width: 100%; height: 50px; flex: none; margin: 4px auto; display: flex; align-items: center; justify-content: center; background: #ddd; color: #333; font-size: 12px; pointer-events: auto; }
+  #stage:not(.ads-on) .ad-slot { display: none; }
+  #stage.ads-on #choose .invite { padding: 2px 10px; font-size: 11px; margin: 2px auto; } #stage.ads-on #choose .invite small { display: none; }
+  #stage.ads-on #result .ad-slot { margin: 14px auto 6px; }
+  #stage.ads-on #result #verdict { font-size: 64px; } #stage.ads-on #result #story { font-size: 16px; line-height: 1.6; } #stage.ads-on #result #feast { height: 32vh; margin: 4px 0; }
+  #stage.ads-on #result.served { padding-top: 2%; } #stage.ads-on #result.served .sub { margin-bottom: 0; }
+  #keep { font-size: 14px; font-weight: 800; padding: 6px 14px; color: #1c0a02; background: #ffd166; border: 0; border-radius: 6px; pointer-events: auto; flex: none; } #keep[hidden] { display: none; }
+  #adwall { position: absolute; inset: 0; z-index: 20; background: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; pointer-events: auto; } #adwall[hidden] { display: none; }
+  #ad-left { position: absolute; top: 14px; left: 14px; margin: 0; font-size: 14px; color: #ffd166; font-weight: 800; }
+  #ad-close { position: absolute; top: 8px; right: 10px; width: 40px; height: 40px; font-size: 26px; line-height: 1; color: #fff; background: #444; border: 0; border-radius: 50%; }
+  .ad-big { width: 300px; max-width: 90%; height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #ddd; color: #333; text-align: center; }
+  #keys-close { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; font-size: 18px; line-height: 1; color: #f4e8cf; background: none; border: 0; pointer-events: auto; cursor: pointer; }
+  #keys b { padding: 0 18px; } #keys.closed { display: none; }
+  #g-ad { display: block; width: 100%; margin: 8px auto 0; padding: 8px 0; font-size: 15px; font-weight: 800; color: #1c0a02; background: #ffd166; border: 0; border-radius: 6px; } #g-ad[hidden] { display: none; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -229,6 +244,7 @@
 </head>
 <body>
 <div id="keys" hidden>
+  <button id="keys-close" type="button" aria-label="操作方法を閉じる">×</button>
   <b>操作方法</b>
   <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>／矢印 移動</div>
   <div>ぶつける直前に倒すと会心</div>
@@ -255,6 +271,7 @@
       <button class="plain" id="dex-open">図鑑</button>
       <div id="purse"></div>
       <button class="invite"></button>
+      <div class="ad-slot">広告（320×50・仮の枠）</div>
       <div id="tests" hidden><button id="test-ebi">テスト：伊勢海老</button><button id="test-hashi">テスト：箸3人</button></div>
       <button id="to-top">タイトルにもどる</button>
     </div>
@@ -286,6 +303,12 @@
     <button class="red" id="intro-ok">心得た</button>
   </div>
 
+  <div id="adwall" hidden>
+    <p id="ad-left"></p>
+    <button id="ad-close" aria-label="閉じる">×</button>
+    <div class="ad-big">動画広告（お試しの仮の画面）</div>
+  </div>
+
   <div id="result" class="layer" hidden>
     <div id="verdict"></div>
     <div id="feast" hidden><img id="feast-img" alt="お皿に盛った伊勢海老"></div>
@@ -293,11 +316,13 @@
     <div id="stats"></div>
     <div id="rank"></div>
     <button class="red" id="again"></button>
+    <button id="keep" hidden></button>
     <div class="sub">
       <a id="post" target="_blank" rel="noopener">Xで見せる</a>
       <button id="copy">結果をコピー</button>
       <button id="back">具を選ぶ</button>
     </div>
+    <div class="ad-slot">広告（320×50・仮の枠）</div>
   </div>
 
   <div id="online" class="layer" hidden>
@@ -347,6 +372,7 @@
       <div id="g-result"></div>
       <button class="red" id="g-draw">1回まわす</button>
       <button class="red" id="g-ten">10連まわす</button>
+      <button id="g-ad" hidden></button>
       <button class="plain" id="g-close">もどる</button>
     </div>
   </div>
