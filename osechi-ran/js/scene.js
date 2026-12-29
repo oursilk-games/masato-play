@@ -329,46 +329,68 @@ const toast = (c, w, n, color = '150,80,20') => {
   }
 };
 
+// shared shapes for the plated dishes
+const lathe = (g, material, points, seg = 48) => {
+  const m = mesh(new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), seg), material, 0, 0, 0, g);
+  material.side = THREE.DoubleSide;
+  return m;
+};
+// a shallow plate; few segments make it square, five-lobed or eight-sided
+const dish = (g, color, r, seg = 48, extra = {}) => lathe(g, lacquer(color, { roughness: 0.18, flatShading: seg < 12, ...extra }),
+  [[0, 0], [r * 0.6, 0], [r * 0.66, 0.05], [r, 0.17], [r * 0.95, 0.19], [r * 0.7, 0.11], [0, 0.1]], seg);
+const strand = (g, material, points, r, sides = 6) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => V(...p))), 10, r, sides), material, 0, 0, 0, g, false);
+const mound = (g, material, r, height, y) => {
+  const m = mesh(new THREE.SphereGeometry(r, 40, 24), material, 0, y + height / 2, 0, g);
+  m.scale.y = height / (2 * r) * 1.15;
+  return m;
+};
+// a box with softened edges
+const slab = (g, material, w, h, d, x, y, z, turn) => {
+  const s = new THREE.Shape(), a = w / 2 - 0.025, b = d / 2 - 0.025;
+  s.moveTo(-a, -b); s.lineTo(a, -b); s.lineTo(a, b); s.lineTo(-a, b); s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: h - 0.05, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 3 });
+  geo.translate(0, 0, -(h - 0.05) / 2); geo.rotateX(-Math.PI / 2);
+  material.map.wrapS = material.map.wrapT = THREE.RepeatWrapping;
+  const m = mesh(geo, material, x, y, z, g); m.rotation.y = turn;
+  return m;
+};
+// n pieces piled into a mound: wide at the bottom, pointed at the top
+const heap = (n, r, height, place) => {
+  for (let i = 0; i < n; i++) {
+    const t = i / n, a = i * 2.4 + rnd(), d = Math.sqrt(rnd()) * r * (1 - t * 0.75);
+    place(Math.cos(a) * d, t * height, Math.sin(a) * d);
+  }
+};
+const leaf = (g, x, y, z, size, tilt) => {
+  const l = mesh(new THREE.SphereGeometry(size, 18, 10), lacquer('#2f6b25', { roughness: 0.3 }), x, y, z, g);
+  l.scale.set(1.45, 0.14, 0.6); l.rotation.z = tilt;
+};
+
 const models = {
-  ebi() {
-    const g = new THREE.Group();
-    const skin = canvasTex(512, 64, (c, w, h) => {
-      c.fillStyle = '#ff6a26'; c.fillRect(0, 0, w, h);
-      for (let x = 20; x < w; x += 56) { c.fillStyle = '#ffd9b0'; c.fillRect(x, 0, 11, h); c.fillStyle = '#c92f10'; c.fillRect(x + 11, 0, 9, h); }
-    });
-    const curve = new THREE.CatmullRomCurve3([V(0.12, 0.3, 0.42), V(0.42, 0.45, 0.1), V(0.3, 0.55, -0.32), V(-0.14, 0.55, -0.45), V(-0.48, 0.42, -0.1), V(-0.45, 0.28, 0.3)]);
-    const geo = new THREE.TubeGeometry(curve, 60, 0.26, 18);
-    const p = geo.attributes.position, c = V();
-    for (let i = 0; i <= 60; i++) {
-      const t = i / 60, k = 1.08 - t * 0.62 + Math.sin(t * 34) * 0.035;
-      curve.getPointAt(t, c);
-      for (let j = 0; j <= 18; j++) {
-        const n = i * 19 + j;
-        p.setXYZ(n, c.x + (p.getX(n) - c.x) * k, c.y + (p.getY(n) - c.y) * k, c.z + (p.getZ(n) - c.z) * k);
-      }
+  ebi() {  // a whole simmered prawn: overlapping shell rings, head horn, whiskers, fan tail
+    const g = new THREE.Group(); dish(g, '#1d1614', 0.74);
+    const shell = food('#f4621f', ['rgba(255,190,120,.55)', 'rgba(205,40,10,.45)'], { roughness: 0.14 }, { n: 300, lo: 1, hi: 4, paint: (c, w) => { c.fillStyle = '#c4230c'; c.fillRect(0, 0, w, w * 0.12); c.fillStyle = 'rgba(255,225,190,.75)'; c.fillRect(0, w * 0.12, w, w * 0.07); } });
+    const red = lacquer('#d5300f'), thin = mat('#c93a12', { roughness: 0.4 });
+    const path = new THREE.CatmullRomCurve3([V(0.28, 0.42, 0.34), V(0.46, 0.52, -0.08), V(0.14, 0.56, -0.44), V(-0.32, 0.46, -0.3), V(-0.46, 0.32, 0.12), V(-0.3, 0.24, 0.4)]);
+    for (let i = 0; i < 17; i++) {
+      const t = i / 17, at = path.getPointAt(t * 0.94 + 0.04), r = 0.27 - t * 0.17;
+      const ring = mesh(new THREE.SphereGeometry(r, 22, 16), shell, at.x, at.y, at.z, g);
+      ring.quaternion.setFromUnitVectors(V(0, 1, 0), path.getTangentAt(t * 0.94 + 0.04)); ring.scale.set(1, 0.7, 1);
     }
-    geo.computeVertexNormals();
-    const m = lacquer('#ffffff', { map: skin, roughness: 0.4, clearcoat: 0.6 });
-    mesh(geo, m, 0, 0, 0, g);
-    mesh(new THREE.SphereGeometry(0.29, 24, 18), m, 0.12, 0.32, 0.42, g);
-    for (const a of [-0.55, 0, 0.55]) {
-      const fin = mesh(new THREE.ConeGeometry(0.15, 0.5, 4), lacquer('#d83812'), -0.42 + a * 0.2, 0.25, 0.52, g);
-      fin.rotation.set(Math.PI / 2 - 0.1, 0, -a); fin.scale.z = 0.25;
-    }
-    for (const s of [-1, 1]) {
-      const feel = new THREE.CatmullRomCurve3([V(0.12 + s * 0.1, 0.5, 0.55), V(0.12 + s * 0.4, 1.05, 0.45), V(0.12 + s * 0.7, 0.95, -0.1)]);
-      mesh(new THREE.TubeGeometry(feel, 16, 0.014, 5), mat('#b9300f'), 0, 0, 0, g);
-    }
+    const head = mesh(new THREE.ConeGeometry(0.29, 0.56, 18), shell, 0.2, 0.42, 0.52, g); head.rotation.set(Math.PI / 2 - 0.1, 0, 0.35);
+    mesh(new THREE.ConeGeometry(0.05, 0.34, 6), red, 0.1, 0.56, 0.74, g).rotation.set(Math.PI / 2 - 0.35, 0, 0.4);
+    for (const a of [-0.6, -0.2, 0.2, 0.6]) { const f = mesh(new THREE.ConeGeometry(0.1, 0.36, 8), red, -0.22 + a * 0.12, 0.2, 0.52 + Math.abs(a) * 0.02, g); f.rotation.set(Math.PI / 2, 0, -0.9 - a); f.scale.z = 0.25; }
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) strand(g, thin, [[0.2 - i * 0.04, 0.3, 0.48 - i * 0.16], [0.2 - i * 0.04 + s * 0.12, 0.13, 0.52 - i * 0.16], [0.14 - i * 0.04 + s * 0.14, 0.1, 0.62 - i * 0.16]], 0.016);
+    for (const s of [-1, 1]) strand(g, thin, [[0.12, 0.5, 0.68], [0.1 + s * 0.45, 0.95, 0.5], [s * 0.7, 0.8, -0.2], [s * 0.6, 0.55, -0.55]], 0.012);
     return g;
   },
-  kuromame() {
+  kuromame() {  // a heap of glossy beans with gold leaf on an eight-sided gold dish
     const g = new THREE.Group();
-    const bean = lacquer('#1a0a10', { roughness: 0.16, envMapIntensity: 1.4 });
-    for (const [x, y, z, s] of [[0, 0.46, 0.05, 1.15], [-0.34, 0.3, -0.22, 0.8], [0.35, 0.28, -0.2, 0.75]])
-      mesh(new THREE.SphereGeometry(0.38, 32, 24), bean, x, y, z, g).scale.set(s, s * 0.95, s);
-    const leafGold = mat('#ffd36a', { metalness: 1, roughness: 0.25, emissive: '#5a3a00' });
-    for (let i = 0; i < 14; i++) { const a = rnd() * 7, u = rnd() * 0.9; mesh(new THREE.OctahedronGeometry(0.035), leafGold, Math.cos(a) * u * 0.3, 0.86 - u * u * 0.16, 0.05 + Math.sin(a) * u * 0.3, g, false).scale.y = 0.25; }
-    mesh(new THREE.OctahedronGeometry(0.1), mat('#ffd36a', { metalness: 1, roughness: 0.2, emissive: '#5a3a00' }), 0, 0.9, 0, g);
+    dish(g, '#d9a93c', 0.74, 8, { metalness: 0.75, roughness: 0.25 });
+    const skin = lacquer('#140a10', { roughness: 0.07, envMapIntensity: 1.6 });
+    heap(58, 0.5, 0.52, (x, y, z) => { const b = mesh(new THREE.SphereGeometry(0.125, 18, 12), skin, x, y + 0.2, z, g); b.scale.set(1.28, 0.95, 0.95); b.rotation.set(rnd() * 0.5, rnd() * 3, rnd() * 0.5); });
+    const gold = mat('#ffd36a', { metalness: 1, roughness: 0.25, emissive: '#6a4600' });
+    for (let i = 0; i < 16; i++) { const a = rnd() * 7, d = rnd() * 0.17; mesh(new THREE.OctahedronGeometry(0.04), gold, Math.cos(a) * d, 0.84 - d * 0.5, Math.sin(a) * d, g, false).scale.y = 0.2; }
     return g;
   },
   kamaboko() {
@@ -419,54 +441,42 @@ const models = {
     mesh(geo, [rim, cut, cut], 0, 0.42, 0, g);
     return g;
   },
-  gomame() {
-    const g = new THREE.Group();
-    const skin = food('#6b3310', ['rgba(30,10,0,.5)', 'rgba(215,135,45,.55)'], { roughness: 0.12, envMapIntensity: 1.3 }, { n: 500 }), eye = mat('#f1d9a0');
-    for (let i = 0; i < 6; i++) {
-      const fish = new THREE.Group(), a = i / 6 * Math.PI * 2;
-      const curve = new THREE.CatmullRomCurve3([V(-0.5, 0, 0.1), V(-0.15, 0.05, -0.05), V(0.2, 0.02, 0.05), V(0.45, 0, -0.08)]);
-      mesh(new THREE.TubeGeometry(curve, 20, 0.11, 10), skin, 0, 0, 0, fish);
-      mesh(new THREE.SphereGeometry(0.135, 14, 10), skin, -0.5, 0, 0.1, fish);
-      mesh(new THREE.ConeGeometry(0.14, 0.26, 4), skin, 0.55, 0, -0.1, fish).rotation.z = Math.PI / 2;
-      fish.position.set(Math.cos(a) * 0.16, 0.2 + i * 0.09, Math.sin(a) * 0.16); fish.rotation.y = a * 1.7;
-      g.add(fish);
-    }
-    for (let i = 0; i < 24; i++)
-      mesh(new THREE.SphereGeometry(0.028, 6, 5), eye, (rnd() - 0.5) * 0.7, 0.5 + rnd() * 0.32, (rnd() - 0.5) * 0.7, g, false);
-    return g;
-  },
-  kinton() {
-    const g = new THREE.Group();
-    const geo = new THREE.SphereGeometry(0.68, 48, 32), p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      const k = 1 + Math.sin(x * 11) * Math.sin(y * 9 + 1) * Math.sin(z * 10 + 2) * 0.14;
-      p.setXYZ(i, x * k, Math.max(-0.2, y * k * 0.72), z * k);
-    }
-    geo.computeVertexNormals();
-    mesh(geo, food('#f2a900', ['rgba(255,225,90,.6)', 'rgba(200,120,0,.35)'], { roughness: 0.18, bumpMap: bumps(900, 1, 4), bumpScale: 2 }, { lo: 2, hi: 8 }), 0, 0.22, 0, g);
-    const whole = food('#ffc21f', ['rgba(255,235,140,.6)', 'rgba(170,95,0,.4)'], { roughness: 0.14 }, { n: 300, lo: 2, hi: 7 });
-    for (const [x, z, a] of [[-0.42, 0.22, 0.6], [0.4, 0.3, -0.5]]) { const c = mesh(new THREE.SphereGeometry(0.21, 24, 18), whole, x, 0.5, z, g); c.scale.set(1.15, 0.8, 0.95); c.rotation.y = a; }
-    const chestnut = lacquer('#ffd04a', { roughness: 0.2, emissive: '#3a2400' });
-    mesh(new THREE.SphereGeometry(0.3, 24, 18), chestnut, 0.05, 0.72, 0, g).scale.set(1.1, 0.85, 1);
-    mesh(new THREE.ConeGeometry(0.14, 0.2, 20), chestnut, 0.05, 0.98, 0, g);
-    return g;
-  },
-  kazunoko() {
-    const g = new THREE.Group();
-    const grain = canvasTex(256, 256, (c, w) => {
-      c.fillStyle = '#f0b92c'; c.fillRect(0, 0, w, w);
-      for (let i = 0; i < 1100; i++) {
-        c.fillStyle = `rgba(${rnd() < 0.5 ? '255,238,150' : '176,112,8'},.75)`;
-        c.beginPath(); c.arc(rnd() * w, rnd() * w, 2 + rnd() * 3, 0, 7); c.fill();
-      }
+  gomame() {  // a tangle of little dried sardines, lacquered brown
+    const g = new THREE.Group(); dish(g, '#a3180f', 0.74);
+    const skins = ['#8a4a12', '#5a2c0c', '#b0701e'].map(c => food(c, ['rgba(25,8,0,.55)', 'rgba(240,175,70,.6)'], { roughness: 0.1, envMapIntensity: 1.2 }, { n: 400 }));
+    let i = 0;
+    heap(34, 0.45, 0.46, (x, y, z) => {
+      const fish = new THREE.Group(), m = skins[i++ % 3], bend = (rnd() - 0.5) * 0.16;
+      const geo = new THREE.SphereGeometry(0.31, 14, 9), p = geo.attributes.position;
+      for (let k = 0; k < p.count; k++) { const u = p.getX(k) / 0.31; p.setXYZ(k, p.getX(k), p.getY(k) * (0.2 - u * 0.05) + u * u * bend, p.getZ(k) * (0.14 - u * 0.04)); }
+      geo.computeVertexNormals(); mesh(geo, m, 0, 0, 0, fish);
+      for (const s of [-1, 1]) { const t = mesh(new THREE.ConeGeometry(0.035, 0.14, 4), m, 0.34, bend + s * 0.04, 0, fish); t.rotation.z = -Math.PI / 2 + s * 0.55; t.scale.z = 0.25; }
+      fish.position.set(x, y + 0.18, z); fish.rotation.set((rnd() - 0.5) * 0.7, rnd() * 7, (rnd() - 0.5) * 0.6); g.add(fish);
     });
-    const m = lacquer('#ffffff', { map: grain, roughness: 0.16, bumpMap: bumps(2600, 2, 4), bumpScale: 4 });
-    for (const [x, y, a] of [[-0.18, 0.3, 0.45], [0.2, 0.42, -0.35]]) {
-      const b = mesh(new THREE.SphereGeometry(0.4, 32, 20), m, x, y, 0, g);
-      b.scale.set(0.72, 0.6, 1.75); b.rotation.y = a;
+    return g;
+  },
+  kinton() {  // golden mashed sweet potato with whole chestnuts, on a black dish
+    const g = new THREE.Group(); dish(g, '#17100d', 0.74);
+    const paste = food('#f5b200', ['rgba(255,232,90,.65)', 'rgba(205,120,0,.4)'], { roughness: 0.22, bumpMap: bumps(1200, 1, 4), bumpScale: 4 }, { lo: 2, hi: 7 });
+    const geo = new THREE.SphereGeometry(0.54, 64, 40), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + Math.sin(x * 14) * Math.sin(y * 13 + 1) * Math.sin(z * 15 + 2) * 0.13 + Math.sin(x * 31 + z * 27) * 0.025; p.setXYZ(i, x * k, Math.max(-0.12, y * k * 0.62), z * k); }
+    geo.computeVertexNormals(); mesh(geo, paste, 0, 0.22, 0, g);
+    const nut = food('#ffc414', ['rgba(255,238,140,.6)', 'rgba(180,100,0,.35)'], { roughness: 0.08, emissive: '#2a1800' }, { n: 250, lo: 2, hi: 8 });
+    for (const [x, y, z, a] of [[0, 0.62, -0.02, 0.2], [-0.27, 0.48, 0.2, 0.9], [0.29, 0.47, 0.15, -0.7], [0.08, 0.42, 0.37, 1.7], [-0.16, 0.5, -0.27, -0.3]]) {
+      const c = mesh(new THREE.SphereGeometry(0.18, 24, 18), nut, x, y, z, g); c.scale.set(1.18, 0.85, 0.95); c.rotation.set(0.15, a, 0.1);
     }
-    mesh(new THREE.BoxGeometry(0.5, 0.03, 0.32), mat('#d9b98a'), 0, 0.68, 0.05, g).rotation.y = 0.6;
+    return g;
+  },
+  kazunoko() {  // plump curved wedges of herring roe under a pinch of bonito flakes
+    const g = new THREE.Group(); dish(g, '#a9cdbd', 0.74, 9, { roughness: 0.12 });
+    const roe = food('#f8bc2a', ['rgba(255,235,140,.7)', 'rgba(215,135,10,.45)'], { roughness: 0.08, emissive: '#3a2200', bumpMap: bumps(2600, 2, 4), bumpScale: 5 }, { n: 1400, lo: 1.5, hi: 3.5 });
+    for (const [x, y, z, a, tip] of [[-0.24, 0.26, 0.12, 0.4, 0], [0.24, 0.26, 0.08, -0.5, 0], [0, 0.27, -0.26, 1.5, 0], [-0.02, 0.48, 0, -0.1, 0.12]]) {
+      const geo = new THREE.SphereGeometry(0.42, 36, 22), p = geo.attributes.position;
+      for (let k = 0; k < p.count; k++) { const u = p.getX(k) / 0.42; p.setXYZ(k, p.getX(k), p.getY(k) * 0.34 * (1 - u * 0.45), p.getZ(k) * 0.5 * (1 - u * 0.55) + u * u * 0.13); }
+      geo.computeVertexNormals(); const m = mesh(geo, roe, x, y, z, g); m.rotation.set(0.12, a, tip);
+    }
+    const flake = mat('#e79a6a', { roughness: 0.7, side: THREE.DoubleSide });
+    for (let i = 0; i < 45; i++) mesh(new THREE.PlaneGeometry(0.13, 0.045), flake, (rnd() - 0.5) * 0.3, 0.62 + rnd() * 0.12, (rnd() - 0.5) * 0.3, g, false).rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
     return g;
   },
   konbu() {
@@ -486,20 +496,27 @@ const models = {
     mesh(new THREE.TorusKnotGeometry(0.09, 0.035, 48, 8), tie, 0, 0.9, 0, g);
     return g;
   },
-  tai() {
+  tai() {  // a whole salt-grilled sea bream on white paper, no eye
     const g = new THREE.Group();
-    const skin = food('#e0443a', ['rgba(255,255,255,.7)'], { roughness: 0.22 }, { n: 90, lo: 0.5, hi: 1.4, paint: (c, w) => {
-      c.strokeStyle = 'rgba(140,20,15,.45)'; c.lineWidth = 2;
-      for (let y = 0; y < w; y += 13) for (let x = (y / 13 % 2) * 9; x < w; x += 18) { c.beginPath(); c.arc(x, y, 10, 0.2, Math.PI - 0.2); c.stroke(); }
-      toast(c, w, 9, '120,20,0');
-    } }), pale = lacquer('#ffd9c4', { roughness: 0.35 });
-    const fish = new THREE.Group(); fish.position.y = 0.55; fish.rotation.z = 0.12; g.add(fish);
-    mesh(new THREE.SphereGeometry(0.55, 32, 20), skin, 0, 0, 0, fish).scale.set(1.2, 0.78, 0.45);
-    mesh(new THREE.SphereGeometry(0.5, 32, 20), pale, -0.03, -0.14, 0, fish).scale.set(1.18, 0.55, 0.47);
-    const tail = mesh(new THREE.ConeGeometry(0.36, 0.5, 4), skin, 0.82, 0.05, 0, fish);
-    tail.rotation.z = Math.PI / 2; tail.scale.z = 0.25;
-    mesh(new THREE.ConeGeometry(0.34, 0.35, 4), skin, 0.05, 0.48, 0, fish).scale.z = 0.2;
-    for (let i = 0; i < 3; i++) mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 20, Math.PI), pale, -0.1 + i * 0.2, 0.05, 0.25, fish, false).rotation.z = -Math.PI / 2;
+    mesh(new THREE.BoxGeometry(1.5, 0.08, 0.86), lacquer('#b98a52'), 0, 0.04, 0, g);
+    mesh(new THREE.BoxGeometry(1.34, 0.02, 0.72), lacquer('#fffaf0', { roughness: 0.8, clearcoat: 0 }), 0, 0.09, 0, g);
+    const skin = food('#e7866a', ['rgba(255,235,225,.75)', 'rgba(190,60,35,.35)'], { roughness: 0.16 }, { n: 500, lo: 0.6, hi: 2, paint: (c, w) => {
+      const belly = c.createLinearGradient(0, 0, 0, w); belly.addColorStop(0, 'rgba(190,50,30,.55)'); belly.addColorStop(0.5, 'rgba(255,190,160,0)'); belly.addColorStop(1, 'rgba(255,244,230,.95)'); c.fillStyle = belly; c.fillRect(0, 0, w, w);
+      c.strokeStyle = 'rgba(160,55,35,.3)'; c.lineWidth = 1.5; for (let y = 0; y < w; y += 9) for (let x = (y / 9 % 2) * 7; x < w; x += 14) { c.beginPath(); c.arc(x, y, 7, -1.2, 1.2); c.stroke(); }
+      toast(c, w, 16, '130,60,10');
+    } });
+    const fin = lacquer('#c9582f', { roughness: 0.3, side: THREE.DoubleSide });
+    const body = new THREE.Shape(); body.moveTo(-0.66, 0); body.bezierCurveTo(-0.6, 0.34, -0.15, 0.52, 0.2, 0.32); body.bezierCurveTo(0.36, 0.2, 0.42, 0.12, 0.5, 0.1); body.lineTo(0.5, -0.08); body.bezierCurveTo(0.3, -0.16, 0.05, -0.36, -0.3, -0.3); body.bezierCurveTo(-0.52, -0.24, -0.64, -0.12, -0.66, 0);
+    const flesh = new THREE.ExtrudeGeometry(body, { depth: 0.14, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.1, bevelSegments: 8, curveSegments: 32 }); flesh.translate(0, 0, -0.07);
+    skin.map.repeat.set(0.75, 1.1); skin.map.offset.set(0.5, 0.45);
+    const fish = new THREE.Group(); fish.position.set(0, 0.52, 0); fish.rotation.z = 0.08; g.add(fish);
+    mesh(flesh, skin, 0, 0, 0, fish);
+    const flat = (points, z) => { const s = new THREE.Shape(); points.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return mesh(new THREE.ShapeGeometry(s), fin, 0, 0, z, fish); };
+    flat([[0.46, 0.06], [0.82, 0.38], [0.72, 0.04], [0.84, -0.3], [0.46, -0.05]], 0);
+    flat([[-0.3, 0.38], [-0.2, 0.62], [-0.1, 0.5], [0, 0.6], [0.08, 0.46], [0.18, 0.5], [0.24, 0.32]], 0);
+    flat([[-0.05, -0.33], [0.2, -0.46], [0.24, -0.2]], 0);
+    for (const s of [-1, 1]) {
+    }
     return g;
   },
   renkon() {
@@ -517,71 +534,79 @@ const models = {
     mesh(geo, m, 0.08, 0.86, 0.05, g).rotation.set(Math.PI / 2 + 0.18, 0.1, 0.6);
     return g;
   },
-  yatsu() {
-    const g = new THREE.Group();
-    const skin = food('#c99a68', ['rgba(120,70,30,.4)', 'rgba(250,220,170,.55)'], { roughness: 0.3, bumpMap: bumps(500, 2, 6), bumpScale: 1.5 }, { paint: (c, w) => { c.fillStyle = 'rgba(130,75,30,.22)'; for (let x = 0; x < w; x += 32) c.fillRect(x, 0, 9, w); } }), band = mat('#8a5a34');
-    const bulb = (x, y, z, r) => {
-      mesh(new THREE.SphereGeometry(r, 24, 18), skin, x, y, z, g).scale.y = 0.88;
-      for (const h of [-0.3, 0.25]) mesh(new THREE.TorusGeometry(r * Math.sqrt(1 - h * h), 0.012, 6, 32), band, x, y + h * r * 0.88, z, g, false).rotation.x = Math.PI / 2;
-    };
-    bulb(0, 0.42, 0, 0.5);
-    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4; bulb(Math.cos(a) * 0.36, 0.36, Math.sin(a) * 0.36, 0.28); }
-    bulb(0, 0.85, 0, 0.24);
-    return g;
-  },
-  namasu() {
-    const g = new THREE.Group();
-    const white = lacquer('#f4efe4', { roughness: 0.3 }), red = lacquer('#f0621e', { roughness: 0.3 });
-    for (let i = 0; i < 34; i++) {
-      const a = rnd() * Math.PI * 2, y = 0.1 + i / 34 * 0.65, r = (1 - y) * 0.45;
-      const s = mesh(new THREE.BoxGeometry(0.75 - y * 0.35, 0.06, 0.07), i % 4 === 0 ? red : white, Math.cos(a) * r * 0.5, y, Math.sin(a) * r * 0.5, g);
-      s.rotation.set((rnd() - 0.5) * 0.5, rnd() * Math.PI, (rnd() - 0.5) * 0.5);
+  yatsu() {  // peeled, simmered taro with shreds of yuzu
+    const g = new THREE.Group(); bowl(g, '#8d8274', '#5a3510');
+    const flesh = food('#d0a05c', ['rgba(140,85,30,.4)', 'rgba(255,225,170,.5)'], { roughness: 0.14, flatShading: true }, { n: 350, lo: 1, hi: 5, paint: (c, w) => toast(c, w, 8, '110,60,10') });
+    for (const [x, y, z, r] of [[-0.27, 0.68, 0.14, 0.27], [0.27, 0.67, 0.1, 0.26], [0, 0.66, -0.27, 0.27], [0.02, 0.9, 0.01, 0.26]]) {
+      const c = mesh(new THREE.SphereGeometry(r, 7, 5), flesh, x, y, z, g); c.scale.set(1.08, 0.92, 0.98); c.rotation.set(rnd(), rnd() * 3, rnd());
     }
-    const yuzu = lacquer('#ffd83a', { roughness: 0.4 });
-    for (let i = 0; i < 9; i++) mesh(new THREE.BoxGeometry(0.19, 0.03, 0.035), yuzu, (rnd() - 0.5) * 0.3, 0.74 + rnd() * 0.08, (rnd() - 0.5) * 0.3, g).rotation.set(rnd() - 0.5, rnd() * 3, rnd() - 0.5);
-    mesh(new THREE.SphereGeometry(0.1, 12, 10), lacquer('#ffd23a'), 0, 0.85, 0, g);
-    for (const c of g.children) { c.position.multiplyScalar(1.3); c.scale.multiplyScalar(1.3); }
+    const yuzu = lacquer('#ffd21c', { roughness: 0.35 });
+    for (let i = 0; i < 16; i++) mesh(new THREE.BoxGeometry(0.2, 0.022, 0.022), yuzu, (rnd() - 0.5) * 0.2, 1.15 + rnd() * 0.07, (rnd() - 0.5) * 0.2, g).rotation.set(rnd() - 0.5, rnd() * 3, rnd() - 0.5);
     return g;
   },
-  kagami() {
-    const g = new THREE.Group(), rice = food('#fbf6ea', ['rgba(255,255,255,.9)', 'rgba(210,195,165,.35)'], { roughness: 0.42, clearcoat: 0.5 }, { n: 900, lo: 0.4, hi: 2 });
-    mesh(new THREE.BoxGeometry(1.05, 0.1, 1.05), lacquer('#b98a52'), 0, 0.05, 0, g);
-    mesh(new THREE.SphereGeometry(0.62, 32, 20), rice, 0, 0.3, 0, g).scale.y = 0.45;
-    mesh(new THREE.SphereGeometry(0.45, 32, 20), rice, 0, 0.66, 0, g).scale.y = 0.48;
-    mesh(new THREE.SphereGeometry(0.22, 24, 16), lacquer('#ff8a12', { roughness: 0.3, bumpMap: bumps(1400, 1, 2.5), bumpScale: 2 }), 0, 1.02, 0, g).scale.y = 0.85;
-    const leaf = mesh(new THREE.SphereGeometry(0.13, 16, 10), lacquer('#2f6b25'), 0.13, 1.2, 0, g); leaf.scale.set(1.4, 0.25, 0.7); leaf.rotation.z = 0.35;
-    for (const s of [-1, 1]) mesh(new THREE.ConeGeometry(0.13, 0.42, 3), lacquer('#d6200f'), s * 0.42, 0.45, 0.42, g).rotation.z = s * 2.3;
+  namasu() {  // fine shreds of daikon and carrot piled in a small white bowl
+    const g = new THREE.Group(); bowl(g, '#f3e6e0', '#efe6cf');
+    const white = lacquer('#fbf7ea', { roughness: 0.1, emissive: '#1c1a12' }), orange = lacquer('#f4701a', { roughness: 0.15, emissive: '#2a0e00' });
+    for (let i = 0; i < 110; i++) {
+      const a = rnd() * 7, h = rnd(), d = Math.sqrt(rnd()) * 0.46 * (1 - h * 0.6), x = Math.cos(a) * d, z = Math.sin(a) * d, y = 0.55 + h * 0.36, t = rnd() * 7, l = 0.14 + rnd() * 0.08;
+      strand(g, i % 3 === 0 ? orange : white, [[x - Math.cos(t) * l, y - 0.04, z - Math.sin(t) * l], [x + Math.sin(t) * 0.06, y + 0.05, z - Math.cos(t) * 0.06], [x + Math.cos(t) * l, y - 0.02, z + Math.sin(t) * l]], 0.017, 4);
+    }
+    const yuzu = lacquer('#ffd21c');
+    for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(0.16, 0.022, 0.022), yuzu, (rnd() - 0.5) * 0.18, 0.97 + rnd() * 0.04, (rnd() - 0.5) * 0.18, g).rotation.y = rnd() * 3;
     return g;
   },
-  shiruko() {
-    const g = new THREE.Group(), red = lacquer('#8e140c', { roughness: 0.2 }), gold = lacquer('#e2b866', { metalness: 0.8 });
-    mesh(new THREE.CylinderGeometry(0.68, 0.4, 0.5, 40, 1, true), red, 0, 0.35, 0, g).material.side = THREE.DoubleSide;
-    mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.1, 32), red, 0, 0.1, 0, g);
-    mesh(new THREE.TorusGeometry(0.68, 0.035, 10, 48), gold, 0, 0.6, 0, g).rotation.x = Math.PI / 2;
-    const beans = lacquer('#4a1612', { roughness: 0.3 });
-    mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.04, 40), beans, 0, 0.53, 0, g);
-    for (let i = 0; i < 40; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * 0.55; mesh(new THREE.SphereGeometry(0.05, 8, 6), beans, Math.cos(a) * d, 0.56, Math.sin(a) * d, g, false); }
-    const rice = food('#fbf6ea', ['rgba(255,255,255,.8)'], { roughness: 0.35 }, { n: 200, paint: (c, w) => toast(c, w, 14) });
-    for (const [x, z] of [[-0.2, 0.08], [0.22, -0.1]]) mesh(new THREE.SphereGeometry(0.23, 24, 16), rice, x, 0.64, z, g).scale.y = 0.7;
+  kagami() {  // two mochi and a daidai on a wooden 三方, with the red and white paper
+    const g = new THREE.Group();
+    const hinoki = food('#d9ad70', ['rgba(150,100,50,.35)'], { roughness: 0.45 }, { n: 80, paint: (c, w) => { c.strokeStyle = 'rgba(140,90,40,.35)'; c.lineWidth = 2; for (let x = 6; x < w; x += 13) { c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x + 6, 80, x - 6, 170, x + 2, w); c.stroke(); } } });
+    mesh(new THREE.CylinderGeometry(0.4, 0.48, 0.42, 8), hinoki, 0, 0.21, 0, g);
+    mesh(new THREE.CylinderGeometry(0.72, 0.68, 0.14, 8), hinoki, 0, 0.49, 0, g);
+    mesh(new THREE.CircleGeometry(0.13, 20), mat('#3a2410'), 0, 0.2, 0.463, g).rotation.x = -0.14;
+    const paper = lacquer('#fffdf8', { roughness: 0.8, clearcoat: 0 }), red = lacquer('#d61b14', { roughness: 0.6 });
+    mesh(new THREE.BoxGeometry(0.98, 0.02, 0.98), red, 0, 0.565, 0, g).rotation.y = 0.78;
+    mesh(new THREE.BoxGeometry(0.9, 0.025, 0.9), paper, 0, 0.575, 0, g).rotation.y = 0.78;
+    [[red, 0, 0.44, 0.68], [paper, -0.09, 0.3, 0.69], [red, 0, 0.16, 0.7]].forEach(([m, x, y, z]) => mesh(new THREE.BoxGeometry(0.17, 0.17, 0.02), m, x, y, z, g).rotation.z = Math.PI / 4);
+    const rice = food('#fbf7ee', ['rgba(255,255,255,.95)', 'rgba(215,200,170,.3)'], { roughness: 0.45, clearcoat: 0.5 }, { n: 900, lo: 0.4, hi: 2 });
+    mound(g, rice, 0.5, 0.34, 0.58); mound(g, rice, 0.37, 0.3, 0.86);
+    mesh(new THREE.SphereGeometry(0.2, 28, 20), food('#ff8a0c', ['rgba(255,185,50,.6)', 'rgba(215,80,0,.4)'], { roughness: 0.2, bumpMap: bumps(1400, 1, 2.5), bumpScale: 3 }), 0, 1.3, 0, g).scale.y = 0.86;
+    leaf(g, 0.14, 1.47, 0, 0.17, 0.4);
     return g;
   },
-  sakura() {  // 花びら餅: a folded white mochi with pink showing through and a stick of burdock
-    const g = new THREE.Group(), white = food('#fff0f2', ['rgba(255,255,255,.95)', 'rgba(255,170,190,.25)'], { roughness: 0.4, clearcoat: 0.5 }, { n: 800, lo: 0.4, hi: 2.4 });
-    mesh(new THREE.SphereGeometry(0.6, 32, 22), white, 0, 0.3, 0, g).scale.set(1.1, 0.42, 1);
-    mesh(new THREE.SphereGeometry(0.56, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), lacquer('#ffc9da', { roughness: 0.55 }), 0, 0.36, -0.1, g).scale.set(1.05, 0.6, 0.75);
-    mesh(new THREE.SphereGeometry(0.24, 20, 12), lacquer('#ff5f8f'), 0, 0.5, 0.05, g).scale.set(1.3, 0.35, 0.8);
-    mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 10), lacquer('#9a6a35'), 0, 0.42, 0.12, g).rotation.z = Math.PI / 2;
+  shiruko() {  // red lacquer bowl, thick azuki soup, two toasted mochi
+    const g = new THREE.Group(); bowl(g, '#b01710', '#4c1712');
+    const bean = food('#7c241c', ['rgba(255,150,130,.35)', 'rgba(50,8,5,.5)'], { roughness: 0.1 }, { n: 150 });
+    for (let i = 0; i < 80; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * 0.58; const b = mesh(new THREE.SphereGeometry(0.06, 9, 7), bean, Math.cos(a) * d, 0.55, Math.sin(a) * d, g, false); b.scale.set(1.25, 0.8, 0.9); b.rotation.y = rnd() * 3; }
+    const mochi = food('#fbf4e4', ['rgba(255,255,255,.8)'], { roughness: 0.3 }, { n: 200, paint: (c, w) => toast(c, w, 16) });
+    for (const [x, z, a] of [[-0.19, 0.1, 0.5], [0.2, -0.1, 0.75]]) slab(g, mochi, 0.34, 0.16, 0.44, x, 0.62, z, a);
     return g;
   },
-  oden() {
-    const g = new THREE.Group(), stick = lacquer('#d9b98a');
-    mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8), stick, 0, 0.75, 0, g);
-    mesh(new THREE.SphereGeometry(0.26, 24, 16), food('#f3e4bb', ['rgba(190,130,50,.3)', 'rgba(255,250,230,.6)'], { roughness: 0.12 }, { n: 200, lo: 3, hi: 12 }), 0, 1.22, 0, g);
-    mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.34, 24), food('#e2b465', ['rgba(255,235,180,.5)', 'rgba(150,85,20,.35)'], { roughness: 0.12 }, { n: 400, lo: 1, hi: 5, paint: (c, w) => {
-      c.strokeStyle = 'rgba(130,75,15,.55)'; c.lineWidth = 6;
-      for (const [a, b, d, e] of [[0.2, 0.2, 0.8, 0.8], [0.8, 0.2, 0.2, 0.8]]) { c.beginPath(); c.moveTo(a * w, b * w); c.lineTo(d * w, e * w); c.stroke(); }
-    } }), 0, 0.75, 0, g);
-    mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.22, 3), food('#8d8a80', ['rgba(30,28,25,.8)', 'rgba(215,210,195,.4)'], { roughness: 0.2 }, { n: 800, lo: 0.8, hi: 2.6 }), 0, 0.3, 0, g).rotation.y = Math.PI;
+  sakura() {  // 花びら餅: a half-moon of folded mochi, pink showing through, burdock poking out
+    const g = new THREE.Group(); dish(g, '#9a1d14', 0.76, 5, { roughness: 0.12 });
+    const skin = food('#fbf3ee', ['rgba(255,255,255,.95)'], { roughness: 0.4, clearcoat: 0.5 }, { n: 500, lo: 0.4, hi: 2, paint: (c, w) => { const q = c.createRadialGradient(w * 0.5, w * 0.5, 6, w * 0.5, w * 0.5, w * 0.34); q.addColorStop(0, 'rgba(255,120,160,.75)'); q.addColorStop(1, 'rgba(255,150,180,0)'); c.fillStyle = q; c.fillRect(0, 0, w, w); } });
+    const moon = new THREE.Shape(); moon.absellipse(0, 0, 0.55, 0.5, 0, Math.PI, false); moon.lineTo(0.55, 0);
+    const fold = new THREE.ExtrudeGeometry(moon, { depth: 0.08, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.1, bevelSegments: 8, curveSegments: 40 });
+    skin.map.repeat.set(0.9, 1.3); skin.map.offset.set(0.5, 0.18);
+    mesh(fold, skin, 0, 0.27, 0.22, g).rotation.x = -Math.PI / 2;
+    const root = food('#c09052', ['rgba(110,70,30,.6)'], { roughness: 0.3 }, { n: 300 });
+    mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.42, 10), root, 0, 0.3, 0.06, g).rotation.z = Math.PI / 2;
+    return g;
+  },
+  oden() {  // an earthen pot full of daikon, eggs, konjac, chikuwa and kelp
+    const g = new THREE.Group();
+    const clay = food('#4a3020', ['rgba(20,10,5,.5)', 'rgba(150,110,70,.4)'], { roughness: 0.25 }, { n: 500 });
+    lathe(g, clay, [[0, 0], [0.45, 0], [0.7, 0.2], [0.76, 0.46], [0.72, 0.52], [0.66, 0.46], [0.62, 0.3], [0, 0.26]]);
+    for (const s of [-1, 1]) mesh(new THREE.TorusGeometry(0.13, 0.05, 8, 20, Math.PI), clay, s * 0.75, 0.42, 0, g).rotation.set(-Math.PI / 2, 0, -s * Math.PI / 2);
+    mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.04, 40), lacquer('#b9771f', { roughness: 0.03, envMapIntensity: 1 }), 0, 0.38, 0, g);
+    const daikon = food('#eccd88', ['rgba(255,240,200,.6)', 'rgba(180,120,40,.3)'], { roughness: 0.1 }, { n: 350, lo: 1, hi: 5 });
+    for (const [x, z] of [[-0.28, 0.24], [-0.4, -0.12]]) mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.18, 24), daikon, x, 0.48, z, g).rotation.x = 0.15;
+    const egg = food('#e8c27c', ['rgba(190,125,45,.35)', 'rgba(255,245,215,.5)'], { roughness: 0.08 }, { n: 200, lo: 3, hi: 12 });
+    for (const [x, z] of [[0.12, 0.36], [0.33, 0.13]]) mesh(new THREE.SphereGeometry(0.16, 22, 16), egg, x, 0.5, z, g).scale.y = 1.15;
+    const konjac = food('#7d7a70', ['rgba(25,22,18,.85)', 'rgba(210,205,190,.4)'], { roughness: 0.15 }, { n: 700, lo: 0.8, hi: 2.6 });
+    mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.14, 3), konjac, 0.08, 0.58, -0.28, g).rotation.set(0.5, 0.3, 0);
+    const toasted = food('#d7a45a', ['rgba(150,85,25,.5)', 'rgba(255,215,140,.5)'], { roughness: 0.2 }, { n: 400, paint: (c, w) => toast(c, w, 14) });
+    const chikuwa = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.42, 20, 1, true), toasted, 0.42, 0.52, -0.18, g); chikuwa.rotation.set(1.1, 0, 0.7);
+    mesh(new THREE.SphereGeometry(0.17, 18, 12), toasted, -0.02, 0.48, 0.02, g).scale.y = 0.7;
+    const kelp = lacquer('#173a20', { roughness: 0.15 });
+    mesh(new THREE.TorusGeometry(0.11, 0.05, 8, 20), kelp, -0.14, 0.56, -0.38, g).rotation.x = 1.2;
     return g;
   },
   tsukimi() {  // 金柑
@@ -600,26 +625,25 @@ const models = {
     mesh(new THREE.SphereGeometry(0.2, 12, 8), lacquer('#2f7a2a'), 0.1, 0.6, 0.3, g).scale.set(1.3, 0.3, 0.6);
     return g;
   },
-  soba() {
-    const g = new THREE.Group(); bowl(g, '#22304f', '#5a3514');
-    const noodle = lacquer('#c7a578', { roughness: 0.4 });
-    for (let i = 0; i < 9; i++) {
-      const t = mesh(new THREE.TorusGeometry(0.14 + rnd() * 0.3, 0.03, 6, 32, 3 + rnd() * 3), noodle, (rnd() - 0.5) * 0.2, 0.57 + i * 0.008, (rnd() - 0.5) * 0.2, g);
-      t.rotation.set(Math.PI / 2, 0, rnd() * 7);
+  soba() {  // 年越しそば with two big prawn tempura standing up out of the bowl
+    const g = new THREE.Group(); bowl(g, '#1c1311', '#5a3010');
+    const noodle = food('#a9896a', ['rgba(80,55,35,.5)'], { roughness: 0.15 }, { n: 500, lo: 0.5, hi: 1.8 });
+    for (let i = 0; i < 26; i++) { const t = mesh(new THREE.TorusGeometry(0.12 + rnd() * 0.42, 0.022, 6, 36, 1.6 + rnd() * 2.6), noodle, (rnd() - 0.5) * 0.16, 0.56 + rnd() * 0.05, (rnd() - 0.5) * 0.16, g, false); t.rotation.set(Math.PI / 2 + (rnd() - 0.5) * 0.16, 0, rnd() * 7); }
+    const batter = food('#f0bb45', ['rgba(255,232,140,.85)', 'rgba(195,115,15,.55)'], { roughness: 0.32, bumpMap: bumps(900, 2, 6), bumpScale: 6 }, { n: 700, lo: 2, hi: 6 }), tail = lacquer('#e03c14');
+    for (const [x, z, lean, turn] of [[-0.18, 0.02, 0.62, 0.2], [0.16, -0.08, 0.5, -0.25]]) {
+      const one = new THREE.Group(); one.position.set(x, 0.56, z + 0.22); one.rotation.set(-lean, turn, 0); g.add(one);
+      for (let i = 0; i < 6; i++) mesh(new THREE.IcosahedronGeometry(0.14 - i * 0.007, 1), batter, (rnd() - 0.5) * 0.05, 0.08 + i * 0.13, (rnd() - 0.5) * 0.05, one).rotation.set(rnd() * 3, rnd() * 3, 0);
+      for (const s of [-1, 1]) { const f = mesh(new THREE.ConeGeometry(0.075, 0.28, 8), tail, s * 0.07, 0.98, 0, one); f.rotation.z = -s * 0.5; f.scale.z = 0.25; }
     }
-    const tail = lacquer('#e2461c');
-    const shrimp = mesh(new THREE.CapsuleGeometry(0.11, 0.6, 6, 12), food('#e0a03c', ['rgba(255,220,130,.8)', 'rgba(165,90,10,.6)'], { roughness: 0.25, bumpMap: bumps(900, 2, 5), bumpScale: 4 }, { n: 600, lo: 2, hi: 5 }), 0.05, 0.72, 0.05, g); shrimp.rotation.set(0, 0.6, Math.PI / 2);
-    mesh(new THREE.ConeGeometry(0.13, 0.2, 4), tail, -0.34, 0.74, 0.32, g).rotation.z = Math.PI / 2;
+    const pepper = mesh(new THREE.CapsuleGeometry(0.065, 0.5, 6, 12), lacquer('#3f8a1e', { roughness: 0.2 }), 0.34, 0.66, 0.16, g); pepper.rotation.set(1.2, 0, -0.5);
     return g;
   },
-  nanakusa() {
-    const g = new THREE.Group(); bowl(g, '#e9e2d0', '#f7f4e6');
-    const herb = [lacquer('#3f8f2c'), lacquer('#7fc24a')];
-    for (let i = 0; i < 28; i++) {
-      const a = rnd() * 7, d = Math.sqrt(rnd()) * 0.52, l = mesh(new THREE.SphereGeometry(0.08, 8, 6), herb[i % 2], Math.cos(a) * d, 0.57, Math.sin(a) * d, g, false);
-      l.scale.set(1.4, 0.3, 0.6); l.rotation.y = rnd() * 7;
-    }
-    mesh(new THREE.SphereGeometry(0.13, 16, 10), lacquer('#b81c24'), 0, 0.64, 0, g);
+  nanakusa() {  // white rice porridge heaped up, flecked with chopped greens
+    const g = new THREE.Group(); bowl(g, '#2a1a14', '#f1f0e2');
+    const rice = lacquer('#fbfaf0', { roughness: 0.18, emissive: '#1a1a14' });
+    heap(150, 0.55, 0.14, (x, y, z) => { const r = mesh(new THREE.SphereGeometry(0.055, 7, 5), rice, x, y + 0.55, z, g, false); r.scale.set(1.5, 0.8, 0.9); r.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6); });
+    const green = ['#2f7d22', '#66ab34'].map(c => lacquer(c, { roughness: 0.25 }));
+    for (let i = 0; i < 46; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * 0.54; const l = mesh(new THREE.BoxGeometry(0.09 + rnd() * 0.05, 0.025, 0.05), green[i % 2], Math.cos(a) * d, 0.67 + (0.55 - d) * 0.16, Math.sin(a) * d, g, false); l.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6); }
     return g;
   },
   mikan() {
@@ -629,28 +653,35 @@ const models = {
     const l = mesh(new THREE.SphereGeometry(0.28, 16, 10), lacquer('#2f6b25'), 0.25, 1.04, 0, g); l.scale.set(1.3, 0.14, 0.65); l.rotation.z = 0.25;
     return g;
   },
-  kuwai() {
-    const g = new THREE.Group(), skin = food('#7f9db4', ['rgba(60,80,100,.4)', 'rgba(220,235,240,.5)'], { roughness: 0.22 }, { n: 500, paint: (c, w) => { c.fillStyle = 'rgba(230,215,165,.45)'; c.fillRect(0, 0, w, w * 0.18); } });
-    mesh(new THREE.SphereGeometry(0.55, 32, 22), skin, 0, 0.45, 0, g).scale.y = 0.85;
-    for (const y of [0.3, 0.55]) mesh(new THREE.TorusGeometry(0.54 - (y - 0.3) * 0.2, 0.02, 6, 40), lacquer('#4c6478'), 0, y, 0, g).rotation.x = Math.PI / 2;
-    const bud = new THREE.CatmullRomCurve3([V(0, 0.9, 0), V(0.05, 1.2, 0), V(0.3, 1.45, 0)]);
-    mesh(new THREE.TubeGeometry(bud, 16, 0.08, 10), lacquer('#e8d9a8'), 0, 0, 0, g);
-    mesh(new THREE.ConeGeometry(0.09, 0.2, 10), lacquer('#e8d9a8'), 0.37, 1.51, 0, g).rotation.z = -0.9;
-    return g;
-  },
-  chorogi() {
-    const g = new THREE.Group(), red = food('#e8324c', ['rgba(150,0,30,.45)', 'rgba(255,140,150,.5)'], { roughness: 0.1 }, { n: 500 });
-    for (const [x, z, tilt] of [[-0.3, 0.1, 0.35], [0.3, 0.05, -0.35], [0, -0.25, 0]]) {
-      const one = new THREE.Group(); one.position.set(x, 0, z); one.rotation.z = tilt; g.add(one);
-      [0.2, 0.26, 0.24, 0.19, 0.13, 0.08].forEach((r, i) => mesh(new THREE.SphereGeometry(r, 18, 12), red, 0, 0.18 + i * 0.17, 0, one).scale.y = 0.62);
+  kuwai() {  // 六方むき: six-sided cream bulbs, each with its sprout standing up
+    const g = new THREE.Group(); dish(g, '#dfe6ee', 0.76, 40, { roughness: 0.1 });
+    mesh(new THREE.TorusGeometry(0.66, 0.025, 8, 48), lacquer('#26457e'), 0, 0.17, 0, g).rotation.x = Math.PI / 2;
+    const flesh = food('#f0c96c', ['rgba(255,240,190,.6)', 'rgba(185,125,35,.35)'], { roughness: 0.12, flatShading: true }, { n: 300, lo: 1, hi: 5 }), bud = food('#a9813f', ['rgba(80,50,15,.6)'], { roughness: 0.35 }, { n: 300 });
+    for (const [x, z, k] of [[-0.3, 0.16, 1], [0.3, 0.14, 0.95], [0, -0.27, 1.05]]) {
+      mesh(new THREE.SphereGeometry(0.27 * k, 6, 10), flesh, x, 0.4, z, g).scale.y = 1.08;
+      strand(g, bud, [[x, 0.66, z], [x + x * 0.1, 0.86, z], [x + x * 0.35, 1.0, z + z * 0.2]], 0.052);
+      mesh(new THREE.SphereGeometry(0.062, 8, 6), bud, x + x * 0.35, 1.0, z + z * 0.2, g);
     }
     return g;
   },
-  nishiki() {
-    const g = new THREE.Group(), yolk = lacquer('#ffd21f', { roughness: 0.6, clearcoat: 0.2 }), whites = food('#fbf6e6', ['rgba(255,255,255,.95)', 'rgba(215,200,160,.45)'], { roughness: 0.45, clearcoat: 0.3, bumpMap: bumps(1200, 1, 3), bumpScale: 2 }, { n: 900 });
-    mesh(new THREE.BoxGeometry(1.0, 0.3, 0.85), whites, 0, 0.2, 0, g);
-    mesh(new THREE.BoxGeometry(1.0, 0.3, 0.85), yolk, 0, 0.5, 0, g);
-    for (let i = 0; i < 260; i++) mesh(new THREE.IcosahedronGeometry(0.028, 0), yolk, (rnd() - 0.5) * 0.95, 0.67, (rnd() - 0.5) * 0.8, g, false);
+  chorogi() {  // a heap of bright red, ridged little spirals
+    const g = new THREE.Group(); dish(g, '#f6f2e8', 0.74);
+    const red = lacquer('#d8101c', { roughness: 0.1, emissive: '#2a0000' });
+    heap(17, 0.45, 0.42, (x, y, z) => {
+      const one = new THREE.Group(); one.position.set(x, y + 0.23, z); one.rotation.set(Math.PI / 2 + (rnd() - 0.5) * 0.9, 0, rnd() * 7); g.add(one);
+      [0.07, 0.105, 0.125, 0.115, 0.092, 0.068, 0.045].forEach((r, i) => mesh(new THREE.SphereGeometry(r, 12, 9), red, Math.sin(i * 1.3) * 0.012, (i - 3) * 0.072, 0, one).scale.y = 0.55);
+    });
+    return g;
+  },
+  nishiki() {  // two cut pieces: crumbled yolk on top of white
+    const g = new THREE.Group(); dish(g, '#211a18', 0.76, 4);
+    const yolk = food('#ffb514', ['rgba(255,220,70,.8)', 'rgba(225,130,0,.5)'], { roughness: 0.55, clearcoat: 0.2, emissive: '#2a1600', bumpMap: bumps(1500, 1, 4), bumpScale: 6 }, { n: 1300, lo: 1, hi: 4 });
+    const white = food('#fbf7e8', ['rgba(255,255,255,.95)', 'rgba(215,200,160,.45)'], { roughness: 0.4, clearcoat: 0.4, bumpMap: bumps(900, 1, 3), bumpScale: 3 }, { n: 900 });
+    for (const [x, z, a] of [[-0.27, 0.1, 0.25], [0.27, -0.1, 0.1]]) {
+      const piece = new THREE.Group(); piece.position.set(x, 0, z); piece.rotation.y = a; g.add(piece);
+      slab(piece, white, 0.46, 0.24, 0.64, 0, 0.25, 0, 0); slab(piece, yolk, 0.46, 0.24, 0.64, 0, 0.49, 0, 0);
+      for (let i = 0; i < 110; i++) mesh(new THREE.IcosahedronGeometry(0.026, 0), yolk, (rnd() - 0.5) * 0.42, 0.615, (rnd() - 0.5) * 0.6, piece, false);
+    }
     return g;
   },
   hamaguri() {
@@ -665,30 +696,57 @@ const models = {
     mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 32), lacquer('#f2a58a'), 0, 0.29, 0, g).scale.set(1.08, 1, 0.93);
     return g;
   },
-  buri() {  // a thick teriyaki fillet, silver skin along one side
-    const g = new THREE.Group(), glaze = food('#b45a14', ['rgba(255,170,60,.45)', 'rgba(90,35,0,.4)'], { roughness: 0.08, envMapIntensity: 0.9, bumpMap: bumps(300, 4, 12), bumpScale: 2 }, { n: 300, lo: 2, hi: 8, paint: (c, w) => toast(c, w, 16, '70,25,0') }), grill = lacquer('#4a1e04');
-    const fillet = mesh(new THREE.CapsuleGeometry(0.34, 0.75, 10, 28), glaze, 0, 0.3, 0, g); fillet.rotation.z = Math.PI / 2; fillet.scale.set(0.72, 1, 1.15);
-    const silver = mesh(new THREE.CapsuleGeometry(0.1, 0.9, 6, 14), lacquer('#8c9ab8', { metalness: 0.7, roughness: 0.25 }), 0, 0.34, -0.33, g); silver.rotation.z = Math.PI / 2;
-    for (const x of [-0.32, 0, 0.32]) mesh(new THREE.BoxGeometry(0.08, 0.03, 0.55), grill, x, 0.55, 0.04, g).rotation.y = 0.5;
-    mesh(new THREE.SphereGeometry(0.24, 16, 10), lacquer('#2f7a2a'), -0.6, 0.12, 0.35, g).scale.set(1.5, 0.15, 0.7);
-    return g;
-  },
-  awabi() {
-    const g = new THREE.Group();
-    mesh(new THREE.SphereGeometry(0.72, 32, 20), lacquer('#4a6a66', { metalness: 0.5, roughness: 0.2 }), 0, 0.2, 0, g).scale.set(1.1, 0.35, 0.85);
-    mesh(new THREE.SphereGeometry(0.55, 32, 20), food('#dcb678', ['rgba(120,70,20,.35)', 'rgba(255,235,190,.55)'], { roughness: 0.1, bumpMap: bumps(400, 3, 9), bumpScale: 2 }, { n: 500, paint: (c, w) => toast(c, w, 10) }), 0, 0.38, 0, g).scale.set(1.1, 0.45, 0.8);
-    for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(0.05, 0.06, 0.62), lacquer('#9a6a35'), -0.36 + i * 0.18, 0.63 - Math.abs(i - 2) * 0.04, 0, g).rotation.y = 0.35;
-    return g;
-  },
-  ehou() {
-    const g = new THREE.Group(), roll = new THREE.Group(); roll.position.y = 0.42; roll.rotation.y = 0.5; g.add(roll);
-    const across = m => { m.rotation.z = Math.PI / 2; return m; };
-    across(mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.25, 36), food('#14271c', ['rgba(0,0,0,.6)', 'rgba(70,110,70,.45)'], { roughness: 0.3, bumpMap: bumps(1800, 1, 3), bumpScale: 3 }, { n: 1200, lo: 0.8, hi: 2.5 }), 0, 0, 0, roll));
-    for (const s of [-1, 1]) {
-      across(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.04, 36), food('#f6f1e2', [], { roughness: 0.25, bumpMap: bumps(900, 3, 6), bumpScale: 3 }, { n: 0, paint: (c, w) => { for (let i = 0; i < 420; i++) { c.fillStyle = rnd() < 0.3 ? '#e2d9c0' : '#fffdf6'; c.beginPath(); c.ellipse(rnd() * w, rnd() * w, 9, 5, rnd() * 3, 0, 7); c.fill(); } } }), s * 0.63, 0, 0, roll));
-      for (const [c, y, z] of [['#ffd23a', 0.1, 0], ['#3a9a3a', -0.08, 0.12], ['#e8402a', -0.08, -0.12], ['#8a4a1e', 0.03, 0.02]])
-        mesh(new THREE.BoxGeometry(0.05, 0.14, 0.14), lacquer(c), s * 0.66, y, z, roll);
+  buri() {  // two teriyaki fillets on a bamboo leaf, with a slice of lotus root
+    const g = new THREE.Group(); dish(g, '#f1ece0', 0.76, 4);
+    const bamboo = mesh(new THREE.SphereGeometry(0.62, 24, 10), lacquer('#2f6e22', { roughness: 0.3 }), 0, 0.17, 0, g); bamboo.scale.set(1.15, 0.03, 0.5); bamboo.rotation.y = 0.5;
+    const glaze = food('#c96d12', ['rgba(255,185,60,.55)', 'rgba(105,40,0,.45)'], { roughness: 0.05, envMapIntensity: 0.9 }, { n: 200, lo: 2, hi: 8, paint: (c, w) => {
+      c.strokeStyle = 'rgba(255,200,110,.45)'; c.lineWidth = 6; for (let x = -w; x < w * 2; x += 34) { c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x + 70, w / 2, x, w); c.stroke(); }
+      toast(c, w, 20, '80,28,0');
+    } });
+    const skin = food('#33291f', ['rgba(150,160,170,.6)'], { roughness: 0.15, metalness: 0.3 }, { n: 500 });
+    const s = new THREE.Shape(); s.moveTo(-0.46, -0.16); s.bezierCurveTo(-0.3, 0.24, 0.2, 0.3, 0.46, 0.12); s.bezierCurveTo(0.44, -0.08, 0.3, -0.18, 0.1, -0.2); s.lineTo(-0.46, -0.16);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.05, bevelSegments: 4, curveSegments: 24 });
+    glaze.map.repeat.set(1, 1.6); glaze.map.offset.set(0.5, 0.4);
+    for (const [x, y, z, a] of [[-0.12, 0.25, -0.12, 0.3], [0.1, 0.36, 0.16, -0.15]]) {
+      const one = new THREE.Group(); one.position.set(x, y, z); one.rotation.y = a; g.add(one);
+      mesh(geo, glaze, 0, 0, 0, one).rotation.x = -Math.PI / 2;
+      strand(one, skin, [[-0.46, 0.07, 0.16], [-0.2, 0.08, -0.16], [0.15, 0.08, -0.25], [0.46, 0.07, -0.12]], 0.045, 8);
     }
+    const hole = new THREE.Shape(); hole.absarc(0, 0, 0.19, 0, Math.PI * 2);
+    for (let i = 0; i < 6; i++) { const h = new THREE.Path(); h.absarc(Math.cos(i * 1.047) * 0.11, Math.sin(i * 1.047) * 0.11, 0.038, 0, Math.PI * 2, true); hole.holes.push(h); }
+    mesh(new THREE.ExtrudeGeometry(hole, { depth: 0.06, bevelEnabled: false, curveSegments: 20 }), lacquer('#f3e2bd'), 0.46, 0.34, -0.28, g).rotation.set(-1.2, 0.2, 0);
+    return g;
+  },
+  awabi() {  // sliced abalone fanned out in its pearly shell
+    const g = new THREE.Group();
+    const pearl = food('#c9d2cc', ['rgba(170,210,230,.6)', 'rgba(240,190,220,.55)', 'rgba(255,255,255,.7)'], { roughness: 0.1, metalness: 0.45 }, { n: 500, lo: 3, hi: 12 });
+    const crust = food('#6a4a36', ['rgba(30,20,12,.6)', 'rgba(170,150,120,.5)'], { roughness: 0.5 }, { n: 500 });
+    lathe(g, crust, [[0, 0], [0.4, 0.02], [0.66, 0.14], [0.74, 0.26]]).scale.set(1.08, 1, 0.86);
+    lathe(g, pearl, [[0.74, 0.26], [0.68, 0.27], [0.55, 0.18], [0.3, 0.12], [0, 0.1]]).scale.set(1.08, 1, 0.86);
+    const meat = food('#c98a3e', ['rgba(110,60,15,.45)', 'rgba(255,215,140,.55)'], { roughness: 0.08 }, { n: 300, lo: 1, hi: 5 }), dark = food('#6e3f1c', ['rgba(30,15,5,.6)', 'rgba(190,140,80,.5)'], { roughness: 0.15, bumpMap: bumps(600, 2, 6), bumpScale: 4 }, { n: 600 });
+    for (let i = 0; i < 5; i++) {
+      const one = new THREE.Group(); one.position.set(-0.38 + i * 0.19, 0.34, -0.02 + Math.abs(i - 2) * 0.03); one.rotation.set(0, (i - 2) * -0.14, -0.55); g.add(one);
+      mesh(new THREE.SphereGeometry(0.3, 28, 18), meat, 0, 0, 0, one).scale.set(0.3, 0.72, 1.15);
+      mesh(new THREE.TorusGeometry(0.3, 0.035, 8, 32, Math.PI), dark, 0, 0, 0, one).rotation.set(0, Math.PI / 2, 0);
+      one.children[1].scale.set(1.15, 0.75, 1);
+    }
+    leaf(g, 0.5, 0.34, 0.36, 0.2, 0.2);
+    const petal = lacquer('#d86ab0');
+    for (let i = 0; i < 5; i++) mesh(new THREE.SphereGeometry(0.045, 8, 6), petal, 0.38 + Math.cos(i * 1.26) * 0.06, 0.4, 0.38 + Math.sin(i * 1.26) * 0.06, g).scale.y = 0.4;
+    return g;
+  },
+  ehou() {  // a fat roll with the fillings showing at both ends
+    const g = new THREE.Group(), roll = new THREE.Group(); roll.position.y = 0.42; roll.rotation.y = -0.95; g.add(roll);
+    const nori = food('#101d14', ['rgba(0,0,0,.6)', 'rgba(80,115,80,.5)'], { roughness: 0.35, clearcoat: 0.6, bumpMap: bumps(1800, 1, 4), bumpScale: 4 }, { n: 1400, lo: 0.8, hi: 2.5 });
+    const cut = food('#12221a', [], { roughness: 0.3 }, { n: 0, paint: (c, w) => {
+      const h = w / 2;
+      c.fillStyle = '#f8f5ea'; c.beginPath(); c.arc(h, h, h * 0.9, 0, 7); c.fill();
+      for (let i = 0; i < 520; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * h * 0.86; c.fillStyle = rnd() < 0.35 ? '#e6dfca' : '#ffffff'; c.beginPath(); c.ellipse(h + Math.cos(a) * d, h + Math.sin(a) * d, 7, 4, rnd() * 3, 0, 7); c.fill(); }
+      const fill = (color, x, y, rx, ry, r = 0) => { c.fillStyle = color; c.beginPath(); c.ellipse(h + x, h + y, rx, ry, r, 0, 7); c.fill(); };
+      fill('#ffcf2e', -22, -24, 30, 24, 0.3); fill('#2f8a2c', 30, -16, 24, 24); fill('#cfe9a0', 30, -16, 15, 15); fill('#f7f3e6', 30, -16, 4, 4);
+      fill('#7a3c14', -26, 24, 28, 17, -0.4); fill('#e8566a', 14, 32, 22, 18, 0.2); fill('#d98a1c', 40, 16, 13, 20, 0.6); fill('#4a2008', 0, 4, 15, 13);
+    } });
+    const body = mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.3, 40), [nori, cut, cut], 0, 0, 0, roll); body.rotation.z = Math.PI / 2;
     return g;
   },
 };
