@@ -2,6 +2,19 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<script>
+(function(){
+  var m=location.hash.match(/^#move=(.+)$/); if(!m) return;
+  try{
+    if(document.referrer.indexOf('https://osechi-battle-royale.902902masa.workers.dev/')===0 && !localStorage.getItem('osechi-moved')){
+      var d=JSON.parse(decodeURIComponent(m[1]));
+      Object.keys(d).forEach(function(k){ if(k.indexOf('osechi-')===0) localStorage.setItem(k,d[k]); });
+      localStorage.setItem('osechi-moved','1');
+    }
+  }catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>おせち図鑑｜おせちバトルロワイヤル</title>
 <meta name="description" content="おせち料理12品に込められた願いと、ゲームでの必殺技を紹介します。">
