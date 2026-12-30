@@ -5,6 +5,10 @@ import * as G from './gacha.js';
 import * as A from './audio.js';
 import * as R from './rank.js';
 import { renderFeast } from './feast.js';
+import './account.js';
+import { countMatch } from './mypage.js';
+import { showBoard, publish } from './ranking.js';
+import { reveal } from './reveal.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage'), canvas = $('view');
@@ -103,7 +107,7 @@ function toTitle() {
   $('name').textContent = k.name; $('name').classList.toggle('long', k.name.length > 6);
   $('skill').innerHTML = `ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}`;
   const pt = R.points();
-  $('best').innerHTML = `${R.card(pt)}<span class="more">ランク一覧を見る ›</span>`;
+  $('best').innerHTML = `${R.card(pt)}<span class="online-pt">ネット対戦レート <strong>${R.points('online')}</strong></span><span class="more">ランク・ランキングを見る ›</span>`;
 }
 function toAim() {
   phase = 'ready'; newMatch(); show('hud'); tally = { hits: 0, big: 0 };
@@ -325,14 +329,23 @@ function showResult() {
   $('alarm').hidden = $('raid').hidden = true;
   // friends' rooms don't move the rank, or two friends could trade wins up the ladder
   // beating the lobster is a team effort, so everyone is paid for it, friends' rooms too
+  if (!match.test) countMatch(match.online ? 'online' : 'cpu', won);
   const ranked = !match.test && (beaten || !match.online || roomMode === 'random');
   const box = $('rank');
-  if (!ranked) { box.innerHTML = match.test ? 'テストの試合は、ランクが変わりません' : '友達との対戦は、ランクが変わりません'; return; }
+  if (!ranked) {
+    // a friends' room keeps the rank still, but the winner is paid like any other win
+    const paid = !match.test && won;
+    if (paid) { G.earn(G.WIN_PAY); showPurse(); }
+    box.innerHTML = match.test ? 'テストの試合は、ランクが変わりません' : `友達との対戦は、ランクが変わりません${paid ? `<span class="gift">+${G.WIN_PAY}文（${G.PRICE}文でガチャ1回・いま${G.mon()}文）</span>` : ''}`;
+    return;
+  }
   const humans = match.fighters.filter(f => f.human && !f.clone).length;
-  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', beaten ? 100 : 0);
+  const mode = match.online ? 'online' : 'cpu';
+  const r = R.record(won, match.online && humans > 1 ? 'online' : 'solo', beaten ? 100 : 0, mode);
+  publish(mode);
   const pay = won || beaten ? G.WIN_PAY : 0;
   G.earn(pay); showPurse();
-  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（いせえび討伐）' : ''}</span>${pay ? `<span class="gift">+${pay}文（${G.PRICE}文でガチャ1回・いま${G.mon()}文）</span>` : ''}${R.card(r.after)}`;
+  box.innerHTML = `${r.up > 0 ? '<em>昇格！</em>' : r.up < 0 ? '<em class="down">降格</em>' : ''}<span class="change">レート ${r.change >= 0 ? '+' : ''}${r.change}${r.bonus ? '（いせえび討伐）' : ''}</span>${pay ? `<span class="gift">+${pay}文（${G.PRICE}文でガチャ1回・いま${G.mon()}文）</span>` : ''}${R.card(r.after, mode)}`;
   resultText += `ランク「${R.rankName(r.after)}」`;
   $('post').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(resultText + ' #おせちバトルロワイヤル');
   if (r.up > 0) { pop('昇格！'); A.win(); }
@@ -398,12 +411,11 @@ function showGacha(got) {
 }
 function spin(times) {
   const got = G.draw(times); if (!got) return;
-  A.taiko(1); A.win();
+  A.taiko(1);
   const best = got.find(x => x.gold) || got.find(x => x.fresh);
   if (best) pick = S.ORDER.indexOf(best.kind);
-  if (got.some(x => x.gold)) flash();
   showGacha(got);
-  $('g-result').classList.remove('pop'); void $('g-result').offsetWidth; $('g-result').classList.add('pop');
+  reveal(got, x => portrait(x.kind, x.gold), x => label(x.kind, x.gold));
 }
 // what is in the purse, and the invitation campaign while it lasts
 function showPurse() {
@@ -445,6 +457,10 @@ $('z-close').onclick = () => { $('dex').hidden = true; };
 const turn = d => { A.unlock(); stepPick(d); A.taiko(0.4); toTitle(); };
 $('best').onclick = () => { A.unlock(); $('ladder-list').innerHTML = R.ladder(R.points()); $('ladder').hidden = false; };
 $('ladder').onclick = () => { $('ladder').hidden = true; };
+const toBoard = document.createElement('button');
+toBoard.className = 'red'; toBoard.textContent = 'みんなのランキング';
+toBoard.onclick = e => { e.stopPropagation(); $('ladder').hidden = true; showBoard(); };
+$('ladder-list').after(toBoard);
 // Browsers only allow sound after a tap: any first tap starts the menu music.
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { A.unlock(); $('soundhint').hidden = true; });
 A.loadMusic();
@@ -490,9 +506,13 @@ $('keys-close').onclick = () => { closeKeys(); try { localStorage.setItem('osech
 
 // Keep a winning run after a loss by watching one rewarded video.
 // Ad switches. Both stay false until the ads are approved.
-// BANNER_ON: shows the banner spaces (.ad-slot in index.html); put the approved ad tags in them first.
+// AD_PAGES: for each 320x50 banner space (title screen, result screen), the page that holds its ad tag.
+// A space shows only once its page is named here. Never on the battle screen.
 // REWARD_ON: turns on the two video rewards. ONLY after Google approves "H5 games ads" for this site.
-const BANNER_ON = false;
+const AD_PAGES = [
+  'ad-title.html',  // タイトル画面
+  'ad-result.html', // 結果画面
+];
 const REWARD_ON = false;
 const KEEP_WAIT = 12 * 60 * 60 * 1000;  // once per run, and not again within 12 hours
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -503,7 +523,22 @@ const canKeep = () => { const r = keepRec(); return !r || (r.ended && Date.now()
 const endRun = () => { const r = keepRec(); if (r && !r.ended) setKeepRec({ ...r, ended: true }); };
 if (adTest) try { localStorage.removeItem('osechi-keep'); } catch { /* private mode */ }  // reload to try again
 if (REWARD_ON) window.adsbygoogle = window.adsbygoogle || [];
-$('stage').classList.toggle('ads-on', BANNER_ON || adTest);
+$('stage').classList.toggle('ads-on', adTest || AD_PAGES.some(Boolean));
+$('stage').classList.toggle('ads-result', adTest || !!AD_PAGES[1]);  // the result screen only makes room when its banner exists
+document.querySelectorAll('.ad-slot').forEach((slot, i) => {
+  const page = AD_PAGES[i];
+  if (adTest) return;
+  if (!page) { slot.style.display = 'none'; return; }
+  // the tags write into the page they sit in, so each has a page of its own, loaded when first seen
+  new IntersectionObserver((seen, watch) => {
+    if (!seen.some(e => e.isIntersecting)) return;
+    watch.disconnect();
+    const frame = document.createElement('iframe');
+    frame.width = 320; frame.height = 50; frame.title = '広告'; frame.scrolling = 'no'; frame.style.border = '0';
+    frame.src = page;
+    slot.replaceChildren(frame);
+  }).observe(slot);
+});
 
 let adStreak = 0, adTimer = 0;
 function offerKeep(won, streakBefore) {
@@ -594,7 +629,7 @@ async function enter(how, code) {
   note('接続しています…'); $('o-menu').hidden = $('o-enter').hidden = true;
   try {
     net ||= await import('./net.js');
-    const kind = S.ORDER[pick], pt = R.points();
+    const kind = S.ORDER[pick], pt = R.points('online');
     const r = how === 'create' ? await net.create(kind, 'friend', pt, nick, G.isGold(kind)) : how === 'join' ? await net.join(code, kind, pt, nick, G.isGold(kind)) : await net.random(kind, pt, nick, G.isGold(kind));
     if (phase !== 'online') { r.leave(); return; }
     attach(r);
@@ -772,7 +807,7 @@ function againOnline() {
   if (roomMode === 'random') { openOnline(); enter('random'); return; }
   phase = 'online'; show('online'); $('keys').hidden = true;
   $('o-menu').hidden = $('o-enter').hidden = true; $('o-room').hidden = false;
-  room.update({ kind: S.ORDER[pick], pt: R.points(), gold: G.isGold(S.ORDER[pick]) });
+  room.update({ kind: S.ORDER[pick], pt: R.points('online'), gold: G.isGold(S.ORDER[pick]) });
   if (room.host) { room.set('state', 'wait'); roomState = 'wait'; }
   showRoom();
   if (!room.host && roomState !== 'wait') note('部屋を作った人を待っています');
@@ -815,10 +850,13 @@ $('o-prev').onclick = () => swap(-1);
 $('o-next').onclick = () => swap(1);
 $('o-start').onclick = () => { A.unlock(); A.taiko(); room?.begin?.(); };
 $('o-back').onclick = () => (room ? (quitRoom(), openOnline()) : !$('o-enter').hidden ? openOnline() : toTitle());
+// send the room invitation straight to a friend: the phone's share sheet (LINE and others), or LINE's share page
 $('o-invite').onclick = () => {
   const url = `${location.origin}${location.pathname}?v=2&room=${room.code}`;
-  const done = ok => note(ok ? '招待URLをコピーしました。友達に送ってください' : url);
-  try { navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); } catch { done(false); }
+  const text = 'おせちバトルロワイヤルで対戦しよう！';
+  const line = () => window.open('https://line.me/R/share?text=' + encodeURIComponent(`${text} ${url}`), '_blank', 'noopener');
+  if (!navigator.share) return line();
+  navigator.share({ text, url }).catch(e => { if (e.name !== 'AbortError') note(`送れませんでした。このURLを友達に送ってください ${url}`); });
 };
 
 // drawing

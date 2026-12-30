@@ -61,6 +61,8 @@ const koto = (f, g = 0.12, delay = 0) => { tone(f, 1.1, g, 'triangle', f * 0.995
 // one beat of the countdown; the last one, the call to fight, rings an octave higher
 export const count = last => { taiko(last ? 1 : 0.7); koto(last ? 1175 : 587, last ? 0.26 : 0.2); };
 export const clash = p => { hiss(2600 + Math.random() * 2000, 6, 0.09, Math.min(0.9, 0.15 + p * 0.09)); tone(900 + Math.random() * 500, 0.16, 0.08, 'square', 300); if (p > 6) taiko(0.7); };
+// a temple bell: a low hum that hangs in the air, with the bright clang of the strike on top
+export const bell = () => { [[98, 0.5, 4.5], [99.3, 0.3, 4.5], [196, 0.22, 3.2], [233, 0.16, 2.6], [392, 0.1, 1.4], [587, 0.05, 0.8]].forEach(([f, g, d]) => tone(f, d, g)); hiss(900, 2, 0.1, 0.5); };
 export const whoosh = () => hiss(900, 0.8, 0.18, 0.35);
 export const hop = () => tone(260, 0.18, 0.15, 'triangle', 620);
 export const tick = b => tone(420 + b * 14, 0.07, 0.12, 'triangle', 640 + b * 16);
