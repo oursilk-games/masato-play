@@ -241,6 +241,20 @@
   #keys kbd { display: inline-block; font: 700 12px/1.6 monospace; min-width: 22px; padding: 0 6px; margin-right: 3px; text-align: center; border: 1px solid #cdb993; border-bottom-width: 3px; border-radius: 4px; }
   @media (min-aspect-ratio: 11/10) { #keys { left: auto; bottom: auto; right: calc(50% + 31vh + 14px); top: 50%; transform: translateY(-50%); font-size: 15px; } }
   .pc #hint { display: none; }
+  /* the banner on the first screen, under the links; the button moves up to keep well clear of it */
+  #ad-top { position: absolute; left: 50%; bottom: 6px; margin: 0; transform: translateX(-50%); }
+  #title.choosing #ad-top { display: none; }
+  #stage.ads-on #begin { bottom: max(10%, 134px); }
+  #stage.ads-on #soundhint { bottom: 92px; }
+  #stage.ads-on #links { bottom: 66px; }
+  /* PC: play on a wide screen. The room fills it; the buttons stay in a column in the middle. */
+  @media (min-aspect-ratio: 11/10) {
+    body.pc #stage { width: 100%; }
+    body.pc .layer { left: calc(50% - 31vh); right: calc(50% - 31vh); }
+    body.pc #reveal { left: calc(50% - 31vh); right: calc(50% - 31vh); }
+    body.pc #result { box-shadow: 0 0 0 100vmax rgba(10,4,2,.85); }
+    body.pc #keys { left: 8px; right: auto; top: auto; bottom: 8px; transform: none; font-size: 12px; }
+  }
   /* ad space (draft) */
   .ad-slot { width: 320px; max-width: 100%; height: 50px; flex: none; margin: 4px auto; display: flex; align-items: center; justify-content: center; background: #ddd; color: #333; font-size: 12px; pointer-events: auto; }
   #stage:not(.ads-on) .ad-slot { display: none; }
@@ -287,6 +301,7 @@
     <button class="red" id="begin">はじめる</button>
     <div class="best" id="best"></div>
     <nav id="links"><a href="howto.html">遊び方</a><a href="zukan.html">おせち図鑑</a><a href="privacy.html">プライバシー</a><a href="about.html">お問い合わせ</a></nav>
+    <div class="ad-slot" data-ad="title" id="ad-top">広告（320×50・仮の枠）</div>
     <div id="choose">
       <div id="picker"><button id="prev" aria-label="前の具">〈</button><div id="name"></div><button id="next" aria-label="次の具">〉</button></div>
       <div id="skill"></div>
@@ -296,7 +311,7 @@
       <button class="plain" id="dex-open">図鑑</button>
       <div id="purse"></div>
       <button class="invite"></button>
-      <div class="ad-slot">広告（320×50・仮の枠）</div>
+      <div class="ad-slot" data-ad="title">広告（320×50・仮の枠）</div>
       <div id="tests" hidden><button id="test-ebi">テスト：いせえび</button><button id="test-hashi">テスト：箸3人</button></div>
       <button id="to-top">タイトルにもどる</button>
     </div>
@@ -348,7 +363,7 @@
       <button id="copy">結果をコピー</button>
       <button id="back">具を選ぶ</button>
     </div>
-    <div class="ad-slot">広告（320×50・仮の枠）</div>
+    <div class="ad-slot" data-ad="result">広告（320×50・仮の枠）</div>
   </div>
 
   <div id="online" class="layer" hidden>
