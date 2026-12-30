@@ -1,5 +1,51 @@
 {
   "rules": {
+    "ranking": {
+      "$mode": {
+        ".read": "auth != null",
+        ".indexOn": "pt",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && ($mode === 'cpu' || $mode === 'online')",
+          ".validate": "newData.hasChildren(['name', 'pt', 'at'])",
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 8" },
+          "pt": { ".validate": "newData.isNumber() && newData.val() >= 1000 && newData.val() <= 10000" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['save', 'at'])",
+        "save": { ".validate": "newData.isString() && newData.val().length < 20000" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "codes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid)",
+        ".validate": "newData.isString()"
+      }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'at'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 8" },
+        "cpu": { ".validate": "newData.isNumber()" },
+        "online": { ".validate": "newData.isNumber()" },
+        "games": { ".validate": "newData.isNumber()" },
+        "wins": { ".validate": "newData.isNumber()" },
+        "dex": { ".validate": "newData.isNumber()" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
     "contact": {
       "$uid": {
         "$slot": {
