@@ -509,10 +509,10 @@ $('keys-close').onclick = () => { closeKeys(); try { localStorage.setItem('osech
 // AD_PAGES: for each 320x50 banner space (title screen, result screen), the page that holds its ad tag.
 // A space shows only once its page is named here. Never on the battle screen.
 // REWARD_ON: turns on the two video rewards. ONLY after Google approves "H5 games ads" for this site.
-const AD_PAGES = [
-  'ad-title.html',  // タイトル画面
-  'ad-result.html', // 結果画面
-];
+const AD_PAGES = {
+  title: 'ad-title.html',    // タイトル画面（最初の画面と、具を選ぶ画面）
+  result: 'ad-result.html',  // 結果画面
+};
 const REWARD_ON = false;
 const KEEP_WAIT = 12 * 60 * 60 * 1000;  // once per run, and not again within 12 hours
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -523,10 +523,10 @@ const canKeep = () => { const r = keepRec(); return !r || (r.ended && Date.now()
 const endRun = () => { const r = keepRec(); if (r && !r.ended) setKeepRec({ ...r, ended: true }); };
 if (adTest) try { localStorage.removeItem('osechi-keep'); } catch { /* private mode */ }  // reload to try again
 if (REWARD_ON) window.adsbygoogle = window.adsbygoogle || [];
-$('stage').classList.toggle('ads-on', adTest || AD_PAGES.some(Boolean));
-$('stage').classList.toggle('ads-result', adTest || !!AD_PAGES[1]);  // the result screen only makes room when its banner exists
-document.querySelectorAll('.ad-slot').forEach((slot, i) => {
-  const page = AD_PAGES[i];
+$('stage').classList.toggle('ads-on', adTest || Object.values(AD_PAGES).some(Boolean));
+$('stage').classList.toggle('ads-result', adTest || !!AD_PAGES.result);  // the result screen only makes room when its banner exists
+document.querySelectorAll('.ad-slot').forEach(slot => {
+  const page = AD_PAGES[slot.dataset.ad];
   if (adTest) return;
   if (!page) { slot.style.display = 'none'; return; }
   // the tags write into the page they sit in, so each has a page of its own, loaded when first seen
