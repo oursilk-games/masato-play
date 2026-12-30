@@ -11,6 +11,7 @@ export const INVITE_TIMES = 2;
 export const INVITE_ENDS = Date.parse('2027-01-02T00:00:00+09:00');  // through 1月1日 23:59
 export const GOLD_RATE = 1 / 16 / 5;  // a golden look: 1 in 80 per turn
 const REFUND = 200;                   // 文 back for a dish you already have, once the set is complete
+export const GOLD_WINS = 30;          // wins in a row with one dish turn it golden
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } };
 const renamed = k => (k === 'kakigori' ? 'oden' : k);  // the shaved ice became oden
@@ -23,7 +24,10 @@ export const tickets = () => {
   const old = read('osechi-otoshidama', null);
   return old === null ? 1 : Math.floor((Number(old) || 0) / 100);
 };
-export const turns = () => tickets() + Math.floor(mon() / PRICE);  // how many turns the purse buys
+let free = false;  // the owner's link: turns cost nothing
+export const endless = () => { free = true; };
+export const isEndless = () => free;
+export const turns = () => free ? Infinity : tickets() + Math.floor(mon() / PRICE);  // how many turns the purse buys
 export const earn = n => write('osechi-mon', mon() + n);
 export const gift = n => write('osechi-ticket', tickets() + n);
 // the LINE invitation campaign: tickets for every two friends shared with, twice per device, until the deadline
@@ -58,8 +62,19 @@ function turn(rand) {
 // one turn or ten, tickets first: the list of what came out, or null if the purse is short
 export function draw(times = 1, rand = Math.random) {
   if (turns() < times) return null;
-  const used = Math.min(times, tickets());
-  write('osechi-ticket', tickets() - used);
-  write('osechi-mon', mon() - PRICE * (times - used));
+  if (!free) {
+    const used = Math.min(times, tickets());
+    write('osechi-ticket', tickets() - used);
+    write('osechi-mon', mon() - PRICE * (times - used));
+  }
   return Array.from({ length: times }, () => turn(rand));
+}
+// The other way to gold, open to every dish: thirty wins in a row with the same one.
+export const goldRun = kind => { const r = read('osechi-run', null); return r?.kind === kind ? Number(r.n) || 0 : 0; };
+export function countRun(kind, won) {  // true when this win turns the dish golden
+  const n = won ? goldRun(kind) + 1 : 0;
+  write('osechi-run', { kind, n });
+  if (n < GOLD_WINS || isGold(kind)) return false;
+  write('osechi-gold', [...golds(), kind]);
+  return true;
 }

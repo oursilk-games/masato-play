@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { HALF } from './sim.js';
+import { makeBackdrops } from './backdrop.js';
 
 export const FONT = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Noto Serif JP", serif';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -190,6 +191,14 @@ function bake(dish) {
 }
 const build = (kind, gold) => { const dish = bake(models[kind]()); return gold ? gild(dish) : dish; };
 
+// give the graphics memory back (a model used again simply uploads again)
+export function dispose(root) {
+  root.traverse(o => {
+    o.geometry?.dispose();
+    for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
+  });
+}
+
 // small pictures for the picture book, drawn once on their own canvas
 let studio;
 const pictures = {};
@@ -212,6 +221,7 @@ export function portrait(kind, gold) {
   cam.position.set(mid.x + size * 0.5, mid.y + size * 0.85, mid.z + size * 1.45); cam.lookAt(mid);
   r.render(sc, cam);
   sc.remove(food);
+  dispose(food);
   return (pictures[key] = r.domElement.toDataURL());
 }
 
@@ -844,7 +854,7 @@ function makeIseEbi() {
   function show(b, time) {
     g.visible = !!b && b.state !== 'wait' && b.state !== 'gone';
     if (!g.visible) return;
-    g.position.set(b.x, 0, b.z);
+    g.position.set(b.x, b.state === 'rampage' ? b.hop : 0, b.z);
     const winding = b.state === 'rampage' && b.phase === 'wind', acting = b.state === 'rampage' && b.phase === 'act';
     const warn = b.state === 'warn', leave = b.state === 'leave', roar = b.state === 'roar', down = b.state === 'down';
     ring.visible = !leave && !down; ring.material.opacity = warn ? 0.55 + 0.45 * Math.sin(time * 18) : 0.45;
@@ -858,7 +868,12 @@ function makeIseEbi() {
     body.rotation.x = -rear * 0.55; body.position.y += rear * 0.9;
     body.scale.setScalar(roar ? 1 + rear * 0.3 : down ? Math.max(0.05, Math.min(1, b.t / 0.8)) : 1);
     const flip = down ? Math.min(1, (2.2 - b.t) / 0.5) : 0;
-    body.rotation.z = flip * Math.PI; if (down) body.position.y = flip * 1.7 + Math.sin(flip * Math.PI) * 2;
+    body.rotation.z = flip * Math.PI;
+    if (down) {  // beaten: it goes flying out of the box, tumbling, the way the last blow sent it
+      const t = 2.2 - b.t, d = Math.hypot(b.kx, b.kz), dx = d ? b.kx / d : 0.6, dz = d ? b.kz / d : -0.8;
+      g.position.set(b.x + dx * t * 7, Math.max(0, t * 15 - t * t * 4.5), b.z + dz * t * 7);
+      body.position.y = 1.2; body.rotation.z = t * 11; body.rotation.x = t * 7;
+    }
     // the four moves: crouch and tremble before each, so it can be read and dodged
     ring.position.set(0, 0.07, 0); ring.scale.setScalar(1);
     if (winding) {
@@ -1019,41 +1034,13 @@ export function createScene(canvas) {
 
   // the view changes as your winning run grows: the parlour, then fireworks, Mt Fuji at sunrise, outer space
   const room = scene.children.slice(roomFrom).filter(o => !people.includes(o) && o !== juBox);
-  const dark = scene.background;
-  const sky = draw => canvasTex(512, 1024, draw);
-  const stars = (g, n, h) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.7})`; g.beginPath(); g.arc(rnd() * 512, rnd() * h, 0.6 + rnd() * 1.6, 0, 7); g.fill(); } };
-  const fill = (g, stops) => { const l = g.createLinearGradient(0, 0, 0, 1024); stops.forEach(([at, c]) => l.addColorStop(at, c)); g.fillStyle = l; g.fillRect(0, 0, 512, 1024); };
-  const views = [null,
-    () => sky(g => {  // fireworks
-      fill(g, [[0, '#05061c'], [0.5, '#1a1450'], [1, '#090616']]); stars(g, 120, 500);
-      for (const [x, y, r, c] of [[110, 150, 90, '#ff5a7a'], [400, 100, 110, '#ffd166'], [270, 260, 70, '#6ad8ff'], [60, 620, 60, '#9dff7a'], [460, 560, 70, '#d28cff']]) {
-        g.strokeStyle = c; g.lineWidth = 4; g.lineCap = 'round';
-        for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; g.beginPath(); g.moveTo(x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.35); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
-      }
-    }),
-    () => sky(g => {  // the first sunrise behind Mt Fuji
-      fill(g, [[0, '#3b4a9a'], [0.18, '#ff9a5a'], [0.3, '#ffe0a0'], [0.45, '#7a5a8a'], [1, '#24162e']]);
-      g.fillStyle = '#ff3a1c'; g.beginPath(); g.arc(256, 190, 100, 0, 7); g.fill();
-      g.fillStyle = '#28386e'; g.beginPath(); g.moveTo(-60, 400); g.lineTo(215, 175); g.lineTo(297, 175); g.lineTo(572, 400); g.fill();
-      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(215, 175); g.lineTo(297, 175); g.lineTo(352, 220); g.lineTo(315, 208); g.lineTo(286, 232); g.lineTo(254, 208); g.lineTo(222, 232); g.lineTo(196, 208); g.lineTo(160, 220); g.fill();
-    }),
-    () => sky(g => {  // outer space
-      fill(g, [[0, '#02010a'], [0.5, '#0a0626'], [1, '#02010a']]);
-      for (const [x, y, r, c] of [[380, 300, 260, '120,60,200'], [90, 720, 300, '30,90,190']]) { const n = g.createRadialGradient(x, y, 0, x, y, r); n.addColorStop(0, `rgba(${c},.55)`); n.addColorStop(1, `rgba(${c},0)`); g.fillStyle = n; g.fillRect(0, 0, 512, 1024); }
-      stars(g, 520, 1024);
-      const e = g.createRadialGradient(90, 150, 10, 110, 170, 90); e.addColorStop(0, '#9ad8ff'); e.addColorStop(0.6, '#2a68c8'); e.addColorStop(1, '#0a1c50');
-      g.fillStyle = e; g.beginPath(); g.arc(110, 170, 80, 0, 7); g.fill();
-      g.strokeStyle = '#d9b36a'; g.lineWidth = 7; g.beginPath(); g.ellipse(420, 110, 70, 18, -0.4, 0, 7); g.stroke();
-      g.fillStyle = '#c8894a'; g.beginPath(); g.arc(420, 110, 34, 0, 7); g.fill();
-    }),
-  ];
-  const painted = [];
+  const backdrops = makeBackdrops(scene);
   let shown = 0;
   function scenery(n) {
     if (n === shown) return;
     shown = n;
     for (const o of room) o.visible = !n;
-    scene.background = n ? (painted[n] ||= views[n]()) : dark;
+    backdrops.show(n);
     scene.fog.density = n ? 0 : 0.011;
   }
 
@@ -1142,6 +1129,14 @@ export function createScene(canvas) {
     while (pips.length < shots.length) { const o = new THREE.Mesh(pipGeo, pipMat); scene.add(o); pips.push(o); }
     pips.forEach((o, i) => { o.visible = i < shots.length; if (o.visible) { o.position.set(shots[i].x, 0.45, shots[i].z); o.scale.setScalar(shots[i].size || 1); } });
   };
+  // 小判の雨: oval gold coins tumbling down
+  const coinMat = new THREE.MeshStandardMaterial({ color: '#c8860c', metalness: 0.25, roughness: 0.7, emissive: '#2a1800', envMapIntensity: 0.2 }), coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.11, 24), coins = [];
+  const coinLine = new THREE.MeshBasicMaterial({ color: '#4a2c00' });
+  const setCoins = list => {
+    while (coins.length < list.length) { const o = new THREE.Mesh(coinGeo, coinMat); o.scale.z = 1.35;
+      for (const r of [0.45, 0.28]) { const line = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 6, 32), coinLine); line.rotation.x = Math.PI / 2; line.position.y = 0.06; o.add(line); } scene.add(o); coins.push(o); }
+    coins.forEach((o, i) => { o.visible = i < list.length; if (o.visible) { const c = list[i]; o.position.set(c.x, 0.25 + Math.max(0, c.t) * 7, c.z); o.rotation.set(c.t * 9, c.t * 4, 0.3); } });
+  };
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 140);
   const composer = new EffectComposer(renderer);
@@ -1174,13 +1169,13 @@ export function createScene(canvas) {
   const PLATE_Y = 60, steam = [];
   let served = null;
   function plate(kind, gilded) {
-    if (served) { scene.remove(served); served = null; steam.length = 0; }
+    if (served) { scene.remove(served); dispose(served); served = null; steam.length = 0; }
     if (!kind) return;
     served = new THREE.Group(); served.position.y = PLATE_Y; scene.add(served);
     const china = lacquer('#f4efe2', { roughness: 0.25 }), rim = lacquer('#1d3a78'), gold = mat('#d6a94f', { metalness: 1, roughness: 0.3 });
     mesh(new THREE.CylinderGeometry(1.45, 1.05, 0.16, 64), china, 0, -0.08, 0, served);
     for (const [r, t, m] of [[1.43, 0.045, gold], [1.24, 0.03, rim], [1.14, 0.012, rim]]) mesh(new THREE.TorusGeometry(r, t, 8, 72), m, 0, 0.01, 0, served).rotation.x = Math.PI / 2;
-    const cloth = mesh(new THREE.BoxGeometry(14, 0.1, 14), lacquer('#2a0c08', { roughness: 0.6 }), 0, -0.24, 0, served); cloth.receiveShadow = true;
+    const cloth = mesh(new THREE.BoxGeometry(80, 0.1, 80), lacquer('#2a0c08', { roughness: 1, clearcoat: 0, envMapIntensity: 0.3 }), 0, -0.24, 0, served); cloth.receiveShadow = true;
     const food = build(kind, gilded); food.scale.setScalar(1.35); food.position.y = 0.02; served.add(food);
     const leaf = lacquer('#2f6b25', { roughness: 0.5 }), berry = lacquer('#c4160c');
     for (const [x, z, a] of [[-0.95, -0.35, 0.6], [-0.75, -0.65, 1.3], [-1.05, -0.02, 0.1]]) {
@@ -1210,15 +1205,18 @@ export function createScene(canvas) {
     // picking a dish: come in close on your own, with the box and the family behind it
     const hero = view.hero;
     const elev = hero ? 0.2 : view.title ? 0.42 : behind ? 0.6 : playing ? MATCH_ELEV : 0.68;
-    if (hero) camera.setViewOffset(1000 * camera.aspect, 1000, 0, 140, 1000 * camera.aspect, 1000); else if (camera.view?.enabled) camera.clearViewOffset();  // lifts the dish above the panel
+    if (hero) {  // lifts the dish above the panel; on a PC the panel is on the right, so move the dish left
+      const side = camera.aspect > 1.1 && document.body.classList.contains('pc');
+      camera.setViewOffset(1000 * camera.aspect, 1000, side ? 180 : 0, side ? 20 : 140, 1000 * camera.aspect, 1000);
+    } else if (camera.view?.enabled) camera.clearViewOffset();
     const yaw = view.title ? (view.still ? 0 : Math.sin(time * 0.22) * 0.34) : behind ? (behind.x / HALF) * 0.55 : 0;
     // far enough that the near edge of the box still fits across a narrow screen
-    const half = HALF + 0.55, fit = Math.max(22, half / (Math.tan(THREE.MathUtils.degToRad(22.5)) * camera.aspect) + half * Math.cos(MATCH_ELEV));
-    const away = hero ? dist * 0.48 : behind ? dist * 0.74 : playing ? fit : dist * (view.title ? 0.95 : view.focus ? 0.55 : 1);
+    const wide = camera.aspect > 1.1, half = HALF + 0.2, fit = Math.max(wide ? 17.5 : 19.5, half / (Math.tan(THREE.MathUtils.degToRad(22.5)) * camera.aspect) + half * Math.cos(MATCH_ELEV));
+    const away = hero ? dist * 0.48 : behind ? dist * (wide ? 0.62 : 0.72) : playing ? fit : dist * (view.title ? (wide ? 0.8 : 0.92) : view.focus ? 0.55 : 1);
     focus.set(0, 0.4, -1.2);
     if (hero) focus.set(hero.x, 1.1, hero.z);
     else if (behind) focus.set(behind.x * 0.6, 0.2, behind.z * 0.55 - 0.5);
-    else if (playing) focus.set(0, 0, 0.9);  // sits a little high, clear of the stick
+    else if (playing) focus.set(0, 0, wide ? 1.3 : 0.9);  // sits a little high, clear of the stick
     else if (view.focus) focus.set(view.focus.x * 0.8, 0.6, view.focus.z * 0.8);
     look.lerp(focus, 1 - Math.exp(-(playing ? 3 : 6) * dt));
     want.set(Math.sin(yaw) * Math.cos(elev), Math.sin(elev), Math.cos(yaw) * Math.cos(elev)).multiplyScalar(away).add(look);
@@ -1234,6 +1232,7 @@ export function createScene(canvas) {
       camera.position.set(0, PLATE_Y + 4.2, 7.8); camera.lookAt(0, PLATE_Y + 0.15, 0);
     }
     shake *= Math.exp(-7 * dt);
+    backdrops.tick(dt, time, camera);
     camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake;
 
     jolted += dt;
@@ -1267,7 +1266,7 @@ export function createScene(canvas) {
       scol.set([s.c.r * k, s.c.g * k, s.c.b * k], i * 3);
     }
     sgeo.attributes.position.needsUpdate = sgeo.attributes.color.needsUpdate = true;
-    watchSpeed();
+    if (view.calm) last = performance.now(); else watchSpeed();  // menus are drawn at half rate on purpose
     composer.render();
   }
 
@@ -1309,5 +1308,5 @@ export function createScene(canvas) {
   // which way the camera faces, so the stick can follow the screen
   const heading = () => Math.atan2(camera.position.x - look.x, camera.position.z - look.z);
 
-  return { scenery, heading, nameTag, props, quake: () => { jolted = 0; }, mochi, fx, setShots, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { scenery, heading, nameTag, props, quake: () => { jolted = 0; }, mochi, fx, setShots, setCoins, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

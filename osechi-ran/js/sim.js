@@ -52,7 +52,7 @@ export const KINDS = {
   kamaboko:  { name: 'かまぼこ',     special: '魔よけの波動', luck: '魔よけ',     color: '#ff5f93', desc: '周りを弾き、しばらくはね返す。発動中はほぼ吹っ飛ばない',       r: 0.70, mass: 1.60, seek: 2.4 },
   datemaki:  { name: 'だてまき',   special: '知恵巻きの旋風', luck: '学問成就',     color: '#ffc21f', desc: '太くなって、竜巻で押し勝つ',         r: 0.72, mass: 2.19, seek: 2.3 },
   gomame:    { name: 'ごまめ',   special: '豊作の連撃', luck: '五穀豊穣',   color: '#ff3b2f', desc: '群れで三回、続けて突き刺さる',       r: 0.64, mass: 1.10, seek: 3.0 },
-  kinton:    { name: 'くりきんとん', special: '黄金の隕石', luck: '金運', color: '#ffe45c', desc: '高く跳んで、落ちた衝撃で吹っ飛ばす', r: 0.72, mass: 1.37, seek: 2.4 },
+  kinton:    { name: 'くりきんとん', special: '小判の雨', luck: '金運', color: '#ffe45c', desc: '相手の頭上に、小判を何枚も降らせる', r: 0.72, mass: 1.37, seek: 2.4 },
   kazunoko:  { name: 'かずのこ',   special: '子だくさんの乱舞', luck: '子孫繁栄', color: '#fff27a', desc: '黄金の粒を二連射。当たれば大きく吹っ飛ぶ',             r: 0.68, mass: 1.86, seek: 2.7 },
   konbu:     { name: 'こぶまき', special: 'よろこびの渦潮', luck: '喜びごと',   color: '#3fe0a0', desc: '引き寄せてから、まとめて吹っ飛ばす', r: 0.68, mass: 1.41, seek: 2.6 },
   tai:       { name: 'たい',       special: 'おめでたの祝砲', luck: 'めでたさ',   color: '#ff5468', desc: '特大の祝い玉で相手を撃ち抜く',     r: 0.72, mass: 1.91, seek: 2.5 },
@@ -109,8 +109,8 @@ export function createMatch(playerKind, round = 1, rand = Math.random, rivals = 
   return {
     fighters, level, time: 0, round, rand, over: false, winner: null, events: [],
     hashi: [0, 1, 2].map(() => ({ state: 'idle', t: 0, x: 0, z: 0 })), hashiWait: rig.hashi ? 2 : 9 + rand() * 4, hashiSkip: rig.hashi,
-    shots: [], bolts: [], traps: [], ice: [], walls: [], casts: {}, kos: [0, 0, 0, 0], mochi: { on: false, t: 0, x: 0, z: 0, y: 0 }, mochiWait: 6,
-    raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 0, x: 0, z: 0, vx: 0, vz: 0, y: 0, phase: 'walk', move: '', mt: 0, tx: 0, tz: 0, queue: [], waves: 0 },
+    shots: [], bolts: [], coins: [], traps: [], ice: [], walls: [], casts: {}, kos: [0, 0, 0, 0], mochi: { on: false, t: 0, x: 0, z: 0, y: 0 }, mochiWait: 6,
+    raided: 0, boss: { hp: BOSS_HP, beaten: false, state: rig.boss || rand() < BOSS_ODDS ? 'wait' : 'gone', t: 0, x: 0, z: 0, vx: 0, vz: 0, y: 0, phase: 'walk', move: '', mt: 0, tx: 0, tz: 0, queue: [], waves: 0, kx: 0, kz: 0, hop: 0, vhop: 0 },
   };
 }
 
@@ -143,7 +143,7 @@ export function launch(m, vx, vz) {
 const ANCHOR = 0.1;  // share of a knockback that 魔よけの波動 lets through
 
 // Everything within reach is thrown outward from (x, z).
-function blast(m, x, z, owner, radiusOf, speed) {
+function blast(m, x, z, owner, radiusOf, speed, lift) {
   if (owner !== -1 && raid(m)) return;
   for (const f of m.fighters) {
     if (!f.alive || f.owner === owner) continue;
@@ -151,7 +151,7 @@ function blast(m, x, z, owner, radiusOf, speed) {
     if (d > radiusOf + radius(f)) continue;
     const k = grip(m, f) * frail(f) * speed / Math.sqrt(f.mass) * (f.anchor > 0 ? ANCHOR : 1) * (f.guard > 0 ? 0.3 : 1) * (f.giant > 0 ? 0.4 : f.big > 0 ? 0.65 : 1);
     struck(m, f, owner);
-    f.vx = dx / d * k; f.vz = dz / d * k; f.vy = Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
+    f.vx = dx / d * k; f.vz = dz / d * k; f.vy = lift || Math.min(9, 3 + k * 0.3); f.y = Math.max(f.y, 0.06);
     f.dash = 0; f.combo = 0; f.volley = 0; f.blink = 0; f.slam = false;
   }
 }
@@ -184,10 +184,7 @@ function perform(m, f, how) {
   } else if (how === 'gomame') {
     f.combo = 3; f.comboWait = 0;
   } else if (how === 'kinton') {
-    // leap over the box and come down on the nearest rival
-    const foe = nearestEnemy(m, f), air = 0.95;
-    f.slam = true; f.guard = 1.6; f.y = 0.06; f.vy = 11.4;
-    if (foe) { f.vx = (foe.x - f.x) / air * 1.1; f.vz = (foe.z - f.z) / air * 1.1; }
+    f.rain = 5; f.rainWait = 0; f.guard = 1.4;
   } else if (how === 'kazunoko') {
     f.volley = 2; f.volleyWait = 0; f.guard = 1.4;
   } else if (how === 'tai') {
@@ -280,12 +277,18 @@ function perform(m, f, how) {
     }
     m.events.push({ type: 'quake' });
   } else if (how === 'tongs') {
-    const foe = nearestEnemy(m, f), hand = m.hashi.find(h => h.state === 'idle');
+    // two pairs at once, each dropping straight onto a rival
+    const near = o => len(o.x - f.x, o.z - f.z);
+    const foes = rivals(m, f).filter(o => !(o.hidden > 0)).sort((a, b) => near(a) - near(b));
+    const hands = m.hashi.filter(h => h.state === 'idle');
+    const n = raid(m) ? 0 : Math.min(2, foes.length, hands.length);
     f.guard = 1;
-    if (foe && hand && !raid(m)) {
-      Object.assign(hand, { state: 'warn', t: 1.3, target: foe, x: foe.x, z: foe.z, by: f.owner });
+    for (let i = 0; i < n; i++) {
+      const foe = foes[i];
+      Object.assign(hands[i], { state: 'warn', t: 0.65, lock: 0.1, target: foe, x: foe.x, z: foe.z, by: f.owner });
       m.events.push({ type: 'summon', x: foe.x, z: foe.z });
-    } else lunge(m, f, 16, 0.7);
+    }
+    if (!n) lunge(m, f, 16, 0.7);
   } else if (how === 'revive') {
     blast(m, f.x, f.z, f.owner, 2.0, 14); f.giant = 4.5;
     if (!f.revived) f.again = 1;
@@ -328,6 +331,13 @@ function stepSpecials(m, dt) {
         m.events.push({ type: 'volley', x: f.x, z: f.z });
       }
     }
+    if (f.rain > 0) {
+      f.rainWait -= dt;
+      if (f.rainWait <= 0) {  // one coin over every rival, a little off so it can be slipped
+        f.rain--; f.rainWait = 0.35;
+        for (const o of rivals(m, f)) m.coins.push({ x: o.x + (m.rand() - 0.5) * 0.4, z: o.z + (m.rand() - 0.5) * 0.4, t: 0.45, owner: f.owner, target: o });
+      }
+    }
     if (f.blink > 0) {
       f.blinkWait -= dt;
       const foe = nearestEnemy(m, f);
@@ -338,7 +348,7 @@ function stepSpecials(m, dt) {
         const gap = radius(f) + radius(foe) + 0.25;
         m.events.push({ type: 'blink', x: f.x, z: f.z });
         f.x = foe.x - ox * gap; f.z = foe.z - oz * gap; f.y = 0; f.vy = 0;
-        f.vx = ox * 13; f.vz = oz * 13; f.dash = 0.3;
+        f.vx = ox * 16; f.vz = oz * 16; f.dash = 0.3; f.punch = 0.45;
         m.events.push({ type: 'blink', x: f.x, z: f.z });
       }
     }
@@ -360,7 +370,7 @@ function stepSpecials(m, dt) {
     if (t.arm > 0 || t.t <= 0 || raid(m)) continue;
     if (!m.fighters.some(o => o.alive && o.owner !== t.owner && o.y < 0.3 && len(o.x - t.x, o.z - t.z) < radius(o) + 0.3)) continue;
     const d = len(t.x, t.z) || 1;
-    blast(m, t.x - t.x / d * 0.3, t.z - t.z / d * 0.3, t.owner, 0.9, 25);
+    blast(m, t.x - t.x / d * 0.3, t.z - t.z / d * 0.3, t.owner, 1.1, 29, 9.5);
     m.events.push({ type: 'boom', x: t.x, z: t.z }); t.t = 0;
   }
   m.traps = m.traps.filter(t => t.t > 0);
@@ -394,10 +404,19 @@ function stepSpecials(m, dt) {
     m.events.push({ type: 'bolt', x: b.x, z: b.z });
   }
   m.bolts = m.bolts.filter(b => b.t > 0);
+  for (const c of m.coins) {
+    c.t -= dt;
+    if (c.t > 0.2 && c.target.alive) { c.x += (c.target.x - c.x) * Math.min(1, dt * 8); c.z += (c.target.z - c.z) * Math.min(1, dt * 8); }
+    if (c.t > 0) continue;
+    const d = len(c.x, c.z) || 1;
+    blast(m, c.x - c.x / d * 0.3, c.z - c.z / d * 0.3, c.owner, 0.7, 24);
+    m.events.push({ type: 'coin', x: c.x, z: c.z });
+  }
+  m.coins = m.coins.filter(c => c.t > 0);
   for (const s of m.shots) {
     s.life -= dt; s.x += s.vx * dt; s.z += s.vz * dt;
     if (Math.abs(s.x) > HALF || Math.abs(s.z) > HALF) s.life = 0;
-    if (s.life > 0 && s.owner !== -1 && m.boss.state === 'rampage' && len(s.x - m.boss.x, s.z - m.boss.z) < BOSS_R) { s.life = 0; hurt(m, 3); }
+    if (s.life > 0 && s.owner !== -1 && m.boss.state === 'rampage' && len(s.x - m.boss.x, s.z - m.boss.z) < BOSS_R) { s.life = 0; knock(m, s.x, s.z, 4, 0); hurt(m, 3); }
     for (const f of m.fighters) {
       if (s.life <= 0 || !f.alive || f.owner === s.owner || f.y > 0.8) continue;
       if (len(f.x - s.x, f.z - s.z) > radius(f) + 0.22 * (s.size || 1)) continue;
@@ -472,6 +491,7 @@ function collide(m, a, b) {
     if (f.counter > 0) k = 0;
     if (f.guard > 0 || f.dash > 0) k *= 0.6;   // the attacker bounces too
     if (f.anchor > 0) k *= ANCHOR;
+    if (other.punch > 0) k *= 1.9;      // 水引きの早業
     k *= grip(m, f) * force(other);
     if (force(f) > 1) k *= 0.6;          // a clean hit barely bounces back
     struck(m, f, other.owner);
@@ -479,7 +499,7 @@ function collide(m, a, b) {
     f.vz += sign * nz * k + sign * nx * 0.7;
     f.gauge = Math.min(100, f.gauge + 9);
     // knocked into the air: the harder the hit, the higher the flight
-    if (f.y <= 0.05) f.vy = Math.min(9, 2 + k * 0.42);
+    if (f.y <= 0.05) f.vy = other.punch > 0 ? 10 : Math.min(9, 2 + k * 0.42);
   };
   push(a, b, -1); push(b, a, 1);
   for (const f of [a, b]) if (f.counter > 0) { f.counter = 0; f.hidden = 0; m.events.push({ type: 'countered', x: f.x, z: f.z }); }
@@ -494,7 +514,7 @@ function collide(m, a, b) {
 
 // A giant Ise lobster drops in the moment a rare raid match starts: everyone takes it on together.
 export const BOSS_R = 1.5;
-export const BOSS_HP = 2300;
+export const BOSS_HP = 1150;
 const BOSS_STAY = 75;  // seconds before it goes home unbeaten
 const enraged = b => b.hp < BOSS_HP / 2;  // at half strength it stops holding back
 export const rig = { boss: false, hashi: 0 };  // for the owner's test matches: force the raid, or skip ahead for chopsticks
@@ -516,6 +536,13 @@ function hurt(m, amount) {
 export const BOSS_MOVES = { dash: '突進', press: 'のしかかり', spin: '大回転', bubble: '泡の乱れ撃ち' };
 const WIND = { dash: 0.75, press: 0.55, spin: 0.75, bubble: 0.6 };
 const ACT = { dash: 1.0, press: 1.1, spin: 1.2, bubble: 1.1 };
+
+// A blow sends the lobster flying away from whoever landed it. It only moves it: damage and its own moves are as before.
+function knock(m, x, z, power, lift) {
+  const b = m.boss, d = len(b.x - x, b.z - z) || 1;
+  b.kx = (b.x - x) / d * power; b.kz = (b.z - z) / d * power;
+  b.vhop = Math.max(b.vhop, lift);
+}
 
 function fling(m, f, x, z, power) {
   if (!f.alive || f.bonk > 0 || f.y > 1.4) return false;
@@ -585,7 +612,11 @@ function stepRampage(m, dt) {
       b.phase = 'walk'; b.mt = rage ? 0.45 : 0.9; b.move = '';
     }
   }
-  b.x += b.vx * dt; b.z += b.vz * dt;
+  b.x += (b.vx + b.kx) * dt; b.z += (b.vz + b.kz) * dt;
+  const fade = Math.exp(-4 * dt); b.kx *= fade; b.kz *= fade;
+  b.vhop -= 32 * dt; b.hop = Math.max(0, b.hop + b.vhop * dt); if (!b.hop && b.vhop < 0) b.vhop = 0;
+  if (Math.abs(b.x) > lim && Math.abs(b.kx) > 1) b.kx *= -0.6;  // off the walls of the box
+  if (Math.abs(b.z) > lim && Math.abs(b.kz) > 1) b.kz *= -0.6;
   if (Math.abs(b.x) > lim) { b.x = Math.sign(b.x) * lim; b.vx *= -1; }
   if (Math.abs(b.z) > lim) { b.z = Math.sign(b.z) * lim; b.vz *= -1; }
   if (b.y < 1.4) for (const f of m.fighters) {
@@ -595,6 +626,8 @@ function stepRampage(m, dt) {
     if (charge) continue;  // run over by its charge: that is its hit, not yours
     // momentum, a full flame and a well-timed snap all hit it harder
     const crit = f.flick > 0, smash = f.heat >= HEAT_MAX;
+    const big = (crit ? 1 : 0) + (smash ? 1 : 0);
+    knock(m, f.x - f.vx * 0.05, f.z - f.vz * 0.05, [9, 20, 27][big], [3, 9, 12][big]);
     hurt(m, (9 + Math.min(10, f.boost * 0.2)) * (crit ? 1.7 : 1) * (smash ? 1.7 : 1));
     if (crit) { f.flick = 0; m.events.push({ type: 'crit', f, x: f.x, z: f.z }); }
     if (smash) { setHeat(f, 2); m.events.push({ type: 'smash', f, x: f.x, z: f.z }); } else heatUp(m, f);
@@ -608,7 +641,7 @@ function stepBoss(m, dt) {
   if (b.state === 'wait') {
     if (b.t > 0) return;
     b.state = 'warn'; b.t = 3.2; b.x = 0; b.z = -0.8;
-    m.shots = []; m.bolts = []; m.traps = []; m.ice = []; m.walls = [];
+    m.shots = []; m.bolts = []; m.coins = []; m.traps = []; m.ice = []; m.walls = [];
     m.events.push({ type: 'boss-warn' });
   } else if (b.state === 'warn') {
     if (b.t > 0) return;
@@ -641,7 +674,7 @@ function stepHashi(m, dt) {
     if (!hands) return;
     for (let i = 0; i < hands; i++) {
       const target = prey.splice(Math.floor(m.rand() * prey.length), 1)[0];
-      Object.assign(m.hashi[i], { state: 'warn', t: 1.7, target, x: target.x, z: target.z, by: -1 });
+      Object.assign(m.hashi[i], { state: 'warn', t: 1.7, lock: 0, target, x: target.x, z: target.z, by: -1 });
     }
     m.events.push({ type: 'warn', hands });
     return;
@@ -654,8 +687,8 @@ function stepHand(m, h, dt) {
   h.t -= dt;
   if (h.state === 'warn') {
     // follows its prey, then stops so there is time to get away
-    if (h.t > 0.75 && h.target.alive) {
-      const k = Math.min(1, dt * 5);
+    if (h.t > (h.lock || 0.75) && h.target.alive) {
+      const k = Math.min(1, dt * (h.lock ? 24 : 5));
       h.x += (h.target.x - h.x) * k; h.z += (h.target.z - h.z) * k;
     }
     if (h.t > 0) return;
@@ -726,7 +759,7 @@ export function step(m, dt) {
   const sudden = clock > SUDDEN_DEATH;
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    f.dash -= dt; f.guard -= dt; if (f.anchor > 0) f.anchor -= dt; f.big -= dt; f.giant -= dt; f.hidden -= dt; f.counter -= dt; f.small -= dt;
+    f.dash -= dt; if (f.punch > 0) f.punch -= dt; f.guard -= dt; if (f.anchor > 0) f.anchor -= dt; f.big -= dt; f.giant -= dt; f.hidden -= dt; f.counter -= dt; f.small -= dt;
     if (f.clone) {
       f.life -= dt;
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }

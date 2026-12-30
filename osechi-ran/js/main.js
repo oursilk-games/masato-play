@@ -1,5 +1,5 @@
 // Screens, input and the frame loop.
-import { createScene, makeFighter, portrait } from './scene.js';
+import { createScene, makeFighter, portrait, dispose } from './scene.js';
 import * as S from './sim.js';
 import * as G from './gacha.js';
 import * as A from './audio.js';
@@ -37,6 +37,7 @@ let startsAt = 0, feed = null, outbox = [], seq = 0, heard = 0, sent = { n: 0, t
 const seat = () => (room && match?.online ? room.seat : 0);
 const me = () => match.fighters[seat()];
 let choosing = false;  // on the title, or picking a dish
+let ready = false;     // past the home screen: ratings, dish and the two fight buttons
 let phase = 'title', pick = 0, round = 1, match = null, meshes = [], drag = null;
 let time = 0, freeze = 0, slow = 0, focus = null, overAt = 0, excited = 0, captionT = 0, popT = 0;
 let tally = { hits: 0, big: 0 }, resultText = '', countdown = 0, said = 4, settle = 0;
@@ -71,15 +72,25 @@ function syncMeshes() {
     world.scene.add(m); meshes.push(m);
   }
 }
+let idle = 0;
 // wins (+) or losses (-) in a row on this device: it sets how hard the computer plays
 const streak = {
   get: () => { try { return Number(localStorage.getItem('osechi-streak')) || 0; } catch { return 0; } },
   add: won => { const n = streak.get(); try { localStorage.setItem('osechi-streak', won ? Math.max(0, n) + 1 : Math.min(0, n) - 1); } catch { /* private mode */ } },
 };
+// Every dish model carries its own textures: keep only a few spares, or the phone slows down as they pile up.
+const SPARES = 6;
+function trimSpare() {
+  let n = Object.values(spare).reduce((a, list) => a + list.length, 0);
+  for (const key of Object.keys(spare)) {
+    while (n > SPARES && spare[key].length) { dispose(spare[key].shift()); n--; }
+    if (!spare[key].length) delete spare[key];
+  }
+}
 function newMatch(made) {
   falling.length = 0;
-  for (const t of nameTags.splice(0)) t.removeFromParent();
-  meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; m.userData.grabbed = false; (spare[m.userData.key] ||= []).push(m); }); meshes = [];
+  for (const t of nameTags.splice(0)) { t.removeFromParent(); dispose(t); }
+  meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; m.userData.grabbed = false; const list = spare[m.userData.key] || []; delete spare[m.userData.key]; list.push(m); spare[m.userData.key] = list; }); meshes = [];
   // the view behind the box follows your winning run (?wins=50 previews it on this computer)
   const tried = ['localhost', '127.0.0.1'].includes(location.hostname) ? Number(new URLSearchParams(location.search).get('wins')) || 0 : 0;
   const wins = Math.max(made ? 0 : round - 1, tried);
@@ -88,8 +99,9 @@ function newMatch(made) {
   if (!made) match.golds = [G.isGold(S.ORDER[pick])];
   match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
   syncMeshes();
+  trimSpare();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
-  world.setShots([]); $('cutin').classList.remove('go'); $('countdown').hidden = true;
+  world.setShots([]); world.setCoins([]); $('cutin').classList.remove('go'); $('countdown').hidden = true;
   world.serve(null, 0); for (const r of world.dangers) r.visible = false; world.boss(null); world.plate(null); $('alarm').hidden = $('raid').hidden = true; $('result').classList.remove('served', 'photo'); $('feast').hidden = true; 
 }
 
@@ -102,6 +114,7 @@ function toTitle() {
   quitRoom();
   phase = 'title'; round = 1; A.bgm(false); newMatch(); show('title');
   $('title').classList.toggle('choosing', choosing);
+  $('title').classList.toggle('ready', ready);
   $('soundhint').hidden = !A.locked();
   const k = S.KINDS[S.ORDER[pick]];
   $('name').textContent = k.name; $('name').classList.toggle('long', k.name.length > 6);
@@ -182,6 +195,8 @@ function handle(e) {
     A.boom(); freeze = 0.06; world.shake(0.7); pop('命中！');
     world.burst(e.x, 0.5, e.z, 60, 8, '#ffe95a');
     world.fx('ball', e.x, e.z, '#ffd21f', 0.9); world.fx('ring', e.x, e.z, '#fff27a', 1.1);
+  } else if (e.type === 'coin') {
+    A.clash(7); world.shake(0.35); world.fx('ring', e.x, e.z, '#ffd23a', 0.9); world.burst(e.x, 0.4, e.z, 30, 7, '#ffe27a');
   } else if (e.type === 'bolt') {
     A.boom(); freeze = 0.08; world.shake(1); pop('落雷！'); flash();
     world.fx('pillar', e.x, e.z, '#bfefff', 2); world.fx('pillar', e.x, e.z, '#ffffff', 0.7);
@@ -281,6 +296,7 @@ function handle(e) {
 function showResult() {
   const streakBefore = streak.get();
   if (!match.online && !match.test) streak.add(match.won || match.boss.beaten);
+  const solo = !match.online && !match.test, gilded = solo && G.countRun(me().kind, match.winner === me() || match.boss.beaten);
   $('back').textContent = '具を選ぶ';
   phase = 'result'; show('result');
   const beaten = match.boss.beaten;
@@ -315,6 +331,11 @@ function showResult() {
     $('story').textContent = `生まれつきの主役を、討ち取った。\n今年の「うまいね」は、全員のもの。`;
   }
   match.won = won;
+  if (solo && won) {  // how far the dish is from turning golden
+    const kind = me().kind;
+    if (gilded) { $('story').textContent = `${mine}で${G.GOLD_WINS}連勝。\n${mine}が、金色になった。`; pop('金色！'); flash(); A.win(); }
+    else if (!G.isGold(kind)) $('stats').textContent += `　金まであと${G.GOLD_WINS - G.goldRun(kind)}勝`;
+  }
   offerKeep(won, streakBefore);
   // a loser's dish is served up, close and appetising
   // a won raid ends on a close-up of the feast
@@ -402,7 +423,7 @@ $('viewbtn').onclick = () => { $('viewbtn').blur(); follow3 = !follow3; try { lo
 const label = (kind, gold) => `${gold ? '金の' : ''}${S.KINDS[kind].name}`;
 function showGacha(got) {
   const rest = G.left();
-  $('g-coins').textContent = G.mon(); $('g-tickets').textContent = G.tickets(); showPurse();
+  $('g-coins').textContent = G.mon(); $('g-tickets').textContent = G.isEndless() ? '∞' : G.tickets(); showPurse();
   $('g-have').textContent = `図鑑 ${G.owned().length}/${S.ORDER.length}　金 ${G.golds().length}`;
   $('g-result').innerHTML = !got ? `${G.PRICE}文かお年玉1枚で1回。勝つと+${G.WIN_PAY}文。<br>金色の姿は1/80（1.25％）で出ます。<br>${rest.length ? '全部そろうまで、同じ具は出ません。' : '全部そろいました。金色を狙えます（かぶりは200文戻る）。'}`
     : got.length === 1 ? `<img src="${portrait(got[0].kind, got[0].gold)}" alt=""><b>${label(got[0].kind, got[0].gold)}</b>必殺「${S.KINDS[got[0].kind].special}」<br>${got[0].fresh || got[0].gold ? S.KINDS[got[0].kind].desc : 'かぶり。200文戻りました'}`
@@ -419,14 +440,14 @@ function spin(times) {
 }
 // what is in the purse, and the invitation campaign while it lasts
 function showPurse() {
-  $('purse').textContent = `${G.PRICE}文でガチャ1回　いま${G.mon()}文・お年玉${G.tickets()}枚`;
+  $('purse').textContent = G.isEndless() ? 'ガチャ無限（持ち主用）' : `${G.PRICE}文でガチャ1回　いま${G.mon()}文・お年玉${G.tickets()}枚`;
   for (const b of document.querySelectorAll('.invite')) {
     b.hidden = !G.inviteOpen();
     b.innerHTML = `LINEで共有　あと${G.inviteNeeds()}人でお年玉${G.INVITE_GIFT}枚<small>1月1日23:59まで・あと${G.giftsLeft()}回もらえる</small>`;
   }
 }
 for (const b of document.querySelectorAll('.invite')) b.onclick = () => {
-  const url = location.origin + location.pathname + "?v=2";
+  const url = location.origin + location.pathname + "?v=3";
   window.open('https://line.me/R/share?text=' + encodeURIComponent(`おせちバトルロワイヤルで勝負しよう！ ${url}`), '_blank', 'noopener');
   if (G.share()) { A.win(); flash(); }
   showPurse(); if (!$('gacha').hidden) showGacha();
@@ -441,7 +462,7 @@ function showDex(sel = S.ORDER[pick]) {
   $('z-count').textContent = `${have.length}/${S.ORDER.length}　金 ${G.golds().length}`;
   $('z-one').innerHTML = mine ? `<img src="${portrait(sel, gold)}" alt=""><b>${label(sel, gold)}</b>ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}` : '<b>？？？</b>まだ持っていません。ガチャで出ます。';
   $('z-use').hidden = !mine;
-  $('z-use').onclick = () => { pick = S.ORDER.indexOf(sel); $('dex').hidden = true; toTitle(); };
+  $('z-use').onclick = () => { pick = S.ORDER.indexOf(sel); $('dex').hidden = true; ready = true; toTitle(); };
   if (!$('z-list').childElementCount) S.ORDER.forEach(kind => {
     const b = document.createElement('button'); b.dataset.kind = kind; b.onclick = () => showDex(kind); $('z-list').appendChild(b);
   });
@@ -465,7 +486,9 @@ $('ladder-list').after(toBoard);
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { A.unlock(); $('soundhint').hidden = true; });
 A.loadMusic();
 $('begin').onclick = () => { A.unlock(); A.taiko(); $('intro').hidden = false; };
-$('intro-ok').onclick = () => { A.taiko(0.6); $('intro').hidden = true; choosing = true; toTitle(); };
+$('intro-ok').onclick = () => { A.taiko(0.6); $('intro').hidden = true; choosing = true; ready = false; toTitle(); };
+$('go').onclick = () => { A.unlock(); A.taiko(0.6); ready = true; toTitle(); };
+$('to-home').onclick = () => { ready = false; toTitle(); };
 $('to-top').onclick = () => { choosing = false; toTitle(); };
 $('prev').onclick = () => turn(-1);
 $('next').onclick = () => turn(1);
@@ -482,7 +505,8 @@ async function unlockTests() {
   if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== TEST_HASH) return;
   try { localStorage.setItem('osechi-test', word); } catch { /* this visit only */ }
   $('tests').hidden = false;
-  if (G.tickets() < 10) G.gift(20);  // so the owner can try ten turns
+  G.endless();  // the owner can turn the gacha as often as they like
+  showPurse();
 }
 function testMatch(rig) {
   A.unlock(); A.taiko(); round = 1;
@@ -498,7 +522,7 @@ $('again').onclick = () => {
   if (!match.won && !match.saved) endRun();
   round = match.won ? round + 1 : match.saved ? round : 1; toAim();
 };
-$('back').onclick = () => toTitle();
+$('back').onclick = () => { ready = true; toTitle(); };
 // the key guide can be closed, and stays closed on this device
 const closeKeys = () => $('keys').classList.add('closed');
 try { if (localStorage.getItem('osechi-keys-closed')) closeKeys(); } catch { /* private mode */ }
@@ -743,6 +767,7 @@ function snapshot() {
     f: match.fighters.map(f => [f.kind, f.owner, +f.clone, +f.alive, +f.human, ...FIELDS.map(k => round2(f[k]))]),
     shots: match.shots.map(s => ({ x: round2(s.x), z: round2(s.z), vx: round2(s.vx), vz: round2(s.vz), size: s.size })),
     bolts: match.bolts.map(b => ({ x: round2(b.x), z: round2(b.z) })),
+    coins: match.coins.map(c => ({ x: round2(c.x), z: round2(c.z), t: round2(c.t) })),
     traps: match.traps.map(t => ({ x: round2(t.x), z: round2(t.z) })),
     ice: match.ice.map(p => ({ x: round2(p.x), z: round2(p.z), r: p.r })),
     walls: match.walls.map(w => ({ x: round2(w.x), z: round2(w.z), a: round2(w.a), half: w.half })),
@@ -781,7 +806,7 @@ function receive(s) {
     FIELDS.forEach((k, j) => { if (k !== 'x' && k !== 'z') f[k] = v[j]; });
     f.to = { x: v[0], z: v[1] };
   });
-  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts; match.traps = s.traps || []; match.ice = s.ice || []; match.walls = s.walls || []; match.boss = s.boss; match.raided = s.raided; match.mochi = s.mochi;
+  match.time = s.time; match.shots = s.shots; match.bolts = s.bolts; match.coins = s.coins || []; match.traps = s.traps || []; match.ice = s.ice || []; match.walls = s.walls || []; match.boss = s.boss; match.raided = s.raided; match.mochi = s.mochi;
   match.hashi = s.hashi.map(h => ({ ...h, caught: match.fighters[h.caught] }));
   match.over = s.over; match.winner = match.fighters[s.winner] || null;
   for (const [i, text] of s.ev) {
@@ -812,7 +837,7 @@ function againOnline() {
   showRoom();
   if (!room.host && roomState !== 'wait') note('部屋を作った人を待っています');
 }
-$('online-open').onclick = () => { A.unlock(); openOnline(); };
+$('online-open').onclick = () => { A.unlock(); ready = true; openOnline(); };
 $('o-random').onclick = () => enter('random');
 $('o-create').onclick = () => enter('create');
 // A room's word is three osechi, picked by tapping: easy to say out loud, nothing to type.
@@ -974,6 +999,7 @@ function tick(dt, draw = true) {
     else if (!room.host) follow(dt);
     syncMeshes();
     world.setShots(match.shots);
+    world.setCoins(match.coins || []);
     for (const b of match.bolts) if (Math.random() < 0.6) world.burst(b.x, 0.15, b.z, 2, 2.5, '#6fd8ff');
     for (const e of match.online ? outbox.splice(0) : match.events.splice(0)) {
       if (e.type === 'ringout' || e.type === 'grab' || e.type === 'stop') e.f.lost = e.type;
@@ -998,9 +1024,11 @@ function tick(dt, draw = true) {
   pose(match.online && phase === 'fight' ? dt : g);
   // nothing to draw while a full screen picture or menu hides the room
   const hidden = (phase === 'title' && !choosing) || ['intro', 'gacha', 'dex', 'ladder'].some(id => !$(id).hidden);
-  if (draw && !hidden) {
-    const p = me();
-    world.update(dt, time, {
+  idle += dt;
+  if (draw && !hidden && (phase !== 'title' || idle >= 0.031)) {
+    const p = me(), span = phase === 'title' ? Math.min(0.1, idle) : dt;
+    idle = 0;
+    world.update(span, time, { calm: phase === 'title',
       title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, hero: phase === 'title' && choosing ? p : null, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
       follow: follow3, watch: phase === 'title' || phase === 'online' ? null : p.alive ? p : match.fighters.find(f => f.alive),
     });
@@ -1016,6 +1044,10 @@ function frame(now) {
 new ResizeObserver(() => world.resize()).observe(stage);
 world.resize();
 toTitle();
+// what changed: once for each update
+const NEWS = '2026-12-30';
+try { if (localStorage.getItem('osechi-news') !== NEWS) $('news').hidden = false; } catch { /* private mode */ }
+$('news-ok').onclick = () => { $('news').hidden = true; try { localStorage.setItem('osechi-news', NEWS); } catch { /* this visit only */ } };
 // an invitation link lands on the join screen with the code filled in
 const invited = new URLSearchParams(location.search).get('room');
 if (invited && /^O[A-M]{3}$/i.test(invited)) { openOnline('「この部屋に入る」で参加します'); openWord(invited.slice(1).toUpperCase()); }

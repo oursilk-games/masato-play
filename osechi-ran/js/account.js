@@ -10,7 +10,7 @@ export const config = {
   appId: '1:507174597609:web:e9ad59dd903f953cb3d178',
 };
 // what travels with the account (the rest stays on the device)
-const KEYS = ['owned', 'gold', 'mon', 'ticket', 'otoshidama', 'rate', 'rate-online', 'join', 'best', 'streak', 'invites', 'invited', 'keep', 'adgift', 'name', 'view', 'sound', 'keys-closed', 'record', 'friends', 'share'].map(k => 'osechi-' + k);
+const KEYS = ['owned', 'gold', 'mon', 'ticket', 'otoshidama', 'rate', 'rate-online', 'join', 'best', 'streak', 'invites', 'invited', 'keep', 'adgift', 'name', 'view', 'sound', 'keys-closed', 'run', 'record', 'friends', 'share'].map(k => 'osechi-' + k);
 const LINK = 'osechi-account';  // { id, uid, at, snap }: who is logged in here and what was last in step
 
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -107,7 +107,7 @@ function build() {
   const box = document.createElement('div');
   box.id = 'account'; box.hidden = true;
   box.innerHTML = `<style>
-    #account { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: rgba(8,3,1,.9); pointer-events: auto; }
+    #account { position: absolute; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: #170b06; pointer-events: auto; }
     #account[hidden], #account [hidden] { display: none; }
     #account form { width: 84%; max-width: 320px; display: flex; flex-direction: column; gap: 8px; text-align: center; font-size: 13px; line-height: 1.6; }
     #account input { font-size: 16px; padding: 10px; border-radius: 6px; border: 1px solid #8a6a44; background: #fff8ea; color: #1c0a02; }
