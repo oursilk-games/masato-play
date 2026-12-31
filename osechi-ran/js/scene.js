@@ -962,6 +962,8 @@ function makeServer(people, taken) {
 }
 
 export function createScene(canvas) {
+  // phones start light: the food's shader is costly per pixel, so fewer pixels, lamps and effects
+  const phone = matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -1019,7 +1021,7 @@ export function createScene(canvas) {
   }
 
   for (const x of [-4.5, 4.5]) {
-    const glow = new THREE.PointLight('#ff6a2a', 55, 16, 1.8); glow.position.set(x, 5, -8); scene.add(glow);
+    const glow = new THREE.PointLight('#ff6a2a', 55, 16, 1.8); glow.position.set(x, 5, -8); if (!phone) scene.add(glow);
   }
 
   // father, mother, grandmother, grandfather and the little one
@@ -1146,18 +1148,19 @@ export function createScene(canvas) {
 
   let dist = 28;
   const MATCH_ELEV = 0.98;
-  let level = 0, slowFrames = 0, frames = 0, last = 0;
+  let level = phone ? 2 : 0, slowFrames = 0, frames = 0, last = 0;
+  bloom.enabled = level < 1; renderer.shadowMap.enabled = key.castShadow = level < 2;
   // every second or so, drop quality if many frames came in late
   function watchSpeed() {
     const now = performance.now(), gap = now - last; last = now;
-    if (gap > 250 || level >= 2) return;
+    if (gap > 250 || level >= (phone ? 3 : 2)) return;
     frames++; if (gap > 22) slowFrames++;
     if (frames < 60) return;
     if (slowFrames > 20) { level++; bloom.enabled = false; renderer.shadowMap.enabled = key.castShadow = level < 2; resize(); }
     frames = slowFrames = 0;
   }
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, [1.2, 1, 0.85][level]);
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, [1.2, 1, 0.85, 0.7][level]);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     composer.setPixelRatio(dpr); composer.setSize(w, h);
     camera.aspect = w / h; camera.fov = 45; camera.updateProjectionMatrix();

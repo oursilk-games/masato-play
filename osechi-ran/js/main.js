@@ -1,4 +1,5 @@
 // Screens, input and the frame loop.
+import { track } from './stats.js';
 import { createScene, makeFighter, portrait, dispose } from './scene.js';
 import * as S from './sim.js';
 import * as G from './gacha.js';
@@ -97,7 +98,8 @@ function newMatch(made) {
   world.scenery(wins >= 50 ? 3 : wins >= 10 ? 2 : wins >= 3 ? 1 : 0);
   match = made || S.createMatch(S.ORDER[pick], round, Math.random, null, S.levelFor(streak.get()));
   if (!made) match.golds = [G.isGold(S.ORDER[pick])];
-  match.fighters.forEach((f, i) => { f.isPlayer = i === (made ? room.seat : 0); });
+  match.fighters.forEach((f, i) => { f.isPlayer = i === (made && room ? room.seat : 0); });
+  $('tut').hidden = true; $('count').hidden = false;
   syncMeshes();
   trimSpare();
   focus = null; slow = freeze = excited = overAt = 0; drag = null;
@@ -120,7 +122,7 @@ function toTitle() {
   $('name').textContent = k.name; $('name').classList.toggle('long', k.name.length > 6);
   $('skill').innerHTML = `ご利益「${k.luck}」<br>必殺「${k.special}」<br>${k.desc}`;
   const pt = R.points();
-  $('best').innerHTML = `${R.card(pt)}<span class="online-pt">ネット対戦レート <strong>${R.points('online')}</strong></span><span class="more">ランク・ランキングを見る ›</span>`;
+  $('best').innerHTML = `${R.card(pt)}<span class="more">ランク・ランキングを見る ›</span>`;
 }
 function toAim() {
   phase = 'ready'; newMatch(); show('hud'); tally = { hits: 0, big: 0 };
@@ -130,6 +132,58 @@ function toAim() {
   countdown = 3; said = 4; settle = 3;
   updateCount();
   caption(`<b>第${'一二三四五六七八九十'[round - 1] || round}番</b>${round === 1 ? '' : '相手の目つきが変わった。'}`, 2.2);
+}
+// チュートリアル: one still partner, four things to try. Nothing here is rated or counted.
+const TUTORIAL = [
+  '<span class="sp">下のスティックを倒して</span><span class="kb">WASDか矢印キーで</span><br><b>動いてみよう</b>',
+  '<b>相手に3回ぶつかろう</b><br>ぶつかる直前にグッと倒すと「会心」',
+  '<b>必殺技を使おう</b><br><span class="sp">下の「腰曲がりの猛進」を押す</span><span class="kb">Spaceキーを押す</span>',
+  '<b>相手を箱の外に落とそう</b><br>勢いをつけて、体当たり',
+];
+let tutStep = 0, tutProgress = 0;
+const learned = () => { try { localStorage.setItem('osechi-tutorial', '1'); } catch { /* this visit only */ } };
+// someone who has never played is taken through it first
+const beginner = () => { try { return !['osechi-tutorial', 'osechi-record', 'osechi-best', 'osechi-rate'].some(k => localStorage.getItem(k)); } catch { return false; } };
+function tutShow(html) { $('tut-text').innerHTML = html; $('tut').hidden = false; }
+function startTutorial() {
+  A.unlock(); A.taiko(); round = 1; ready = false; quitRoom();
+  const m = S.createMatch('ebi', 1, Math.random, ['kamaboko'], 1);
+  m.tutorial = m.test = true; m.golds = [G.isGold('ebi')];
+  m.hashiWait = m.mochiWait = 1e9; m.boss.state = 'gone';
+  Object.assign(m.fighters[1], { x: 0, z: -0.8, seek: 0, mass: 0.8, dummy: 'held' });
+  newMatch(m); show('hud'); $('keys').hidden = true;
+  phase = 'fight'; tally = { hits: 0, big: 0 }; tutStep = tutProgress = 0;
+  $('pad').hidden = false; $('hint').hidden = true; $('count').hidden = true; $('round').textContent = 'チュートリアル';
+  $('tut-end').textContent = 'とばす'; $('tut-end').className = 'plain';
+  tutShow(TUTORIAL[0]);
+  A.bgm(true);
+  track('tutorial_start');
+}
+function tutNext() {
+  tutProgress = 0; tutStep++; A.count(true); pop('よし！');
+  if (tutStep === 2) match.fighters[0].gauge = 100;
+  if (tutStep === 3) match.fighters[1].dummy = 'open';
+  tutShow(TUTORIAL[tutStep]);
+}
+// called every frame of the tutorial, before the battle moves on
+function tutTick(g) {
+  const [p, foe] = match.fighters;
+  match.raided = match.time;  // no overtime, and you cannot fall out
+  p.spin = foe.spin = 100;
+  if (tutStep < 2) p.gauge = Math.min(p.gauge, 50);
+  if (tutStep === 3) p.gauge = Math.min(100, p.gauge + g * 25);
+  if (tutStep === 0 && p.stick && Math.hypot(...p.stick) > 0.3 && (tutProgress += g) > 1) tutNext();
+}
+function tutSaw(e) {
+  if (tutStep === 1 && e.type === 'hit' && (e.a.isPlayer || e.b.isPlayer) && ++tutProgress >= 3) tutNext();
+  else if (tutStep === 2 && e.type === 'special' && e.f.isPlayer) setTimeout(() => { if (match.tutorial && tutStep === 2) tutNext(); }, 1200);
+}
+function tutDone() {
+  track('tutorial_done');
+  learned(); phase = 'result'; $('pad').hidden = true;
+  tutShow('<b>これで準備万端！</b><br>最後の一品になれば勝ち');
+  $('tut-end').textContent = 'ホームへ'; $('tut-end').className = 'red';
+  A.win();
 }
 function special() {
   if (phase !== 'fight') return;
@@ -148,7 +202,7 @@ function cutIn(kind, mine) {
 }
 function updateCount() {
   $('count').innerHTML = `<small>残り</small>${match.fighters.filter(f => f.alive && !f.clone).length}`;
-  $('round').textContent = match.online ? 'ネット対戦' : `${round === 1 ? '第一番' : `${round - 1}連勝中`}　CPU ${'★'.repeat(match.level)}${'☆'.repeat(5 - match.level)}`;
+  $('round').textContent = match.tutorial ? 'チュートリアル' : match.online ? 'ネット対戦' : `${round === 1 ? '第一番' : `${round - 1}連勝中`}　CPU ${'★'.repeat(match.level)}${'☆'.repeat(5 - match.level)}`;
 }
 
 // the springy ones wobble more
@@ -331,6 +385,7 @@ function showResult() {
     $('story').textContent = `生まれつきの主役を、討ち取った。\n今年の「うまいね」は、全員のもの。`;
   }
   match.won = won;
+  if (!match.test) track('play_end', { mode: match.online ? 'online' : 'cpu', dish: me().kind, won: won ? 1 : 0 });
   if (solo && won) {  // how far the dish is from turning golden
     const kind = me().kind;
     if (gilded) { $('story').textContent = `${mine}で${G.GOLD_WINS}連勝。\n${mine}が、金色になった。`; pop('金色！'); flash(); A.win(); }
@@ -486,7 +541,11 @@ $('ladder-list').after(toBoard);
 for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, () => { A.unlock(); $('soundhint').hidden = true; });
 A.loadMusic();
 $('begin').onclick = () => { A.unlock(); A.taiko(); $('intro').hidden = false; };
-$('intro-ok').onclick = () => { A.taiko(0.6); $('intro').hidden = true; choosing = true; ready = false; toTitle(); };
+$('intro-ok').onclick = () => { A.taiko(0.6); $('intro').hidden = true; choosing = true; ready = false; if (beginner()) startTutorial(); else toTitle(); };
+$('menu-open').onclick = () => { A.unlock(); $('menu').hidden = false; };
+$('menu-close').onclick = () => { $('menu').hidden = true; };
+$('tutorial-open').onclick = () => { $('menu').hidden = true; startTutorial(); };
+$('tut-end').onclick = () => { learned(); $('tut-end').blur(); toTitle(); };
 $('go').onclick = () => { A.unlock(); A.taiko(0.6); ready = true; toTitle(); };
 $('to-home').onclick = () => { ready = false; toTitle(); };
 $('to-top').onclick = () => { choosing = false; toTitle(); };
@@ -499,6 +558,7 @@ $('start').onclick = () => { A.unlock(); A.taiko(); round = 1; endRun(); toAim()
 const TEST_HASH = '6ac5f66e01564a86265199679fce1f6208b5eb78c5fd7b08065f06c3cb725b01';
 async function unlockTests() {
   let word = new URLSearchParams(location.search).get('test');
+  if (word === 'off') { try { localStorage.removeItem('osechi-test'); } catch { /* private mode */ } return; }  // put the buttons away
   try { word ||= localStorage.getItem('osechi-test'); } catch { /* private mode */ }
   if (!word || !crypto.subtle) return;
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(word));
@@ -642,6 +702,8 @@ function openOnline(text = '') {
   phase = 'online'; A.bgm(false); show('online'); $('keys').hidden = true;
   $('o-menu').hidden = false; $('o-room').hidden = $('o-enter').hidden = true; $('o-title').textContent = 'ネット対戦';
   $('o-nick').value = nick; note(text);
+  const pt = R.points('online');
+  $('o-rate').innerHTML = `ネット対戦レート <strong>${pt}</strong>　${R.rankName(pt)}`;
 }
 function quitRoom() {
   timers.splice(0).forEach(clearInterval);
@@ -987,6 +1049,7 @@ function tick(dt, draw = true) {
     if (n < said && n > 0) { said = n; count(n, beat); A.count(); }
     if (countdown <= 0) {
       phase = 'fight'; count('勝負！', 0.9); A.count(true); A.bgm(true);
+      track('play_start', { mode: match.online ? 'online' : 'cpu', dish: me().kind });
       const f = match.fighters[0], a = Math.atan2(-f.z, -f.x) + (Math.random() - 0.5) * 1.2;
       if (!match.online) S.launch(match, Math.cos(a) * 6, Math.sin(a) * 6);
     }
@@ -995,6 +1058,7 @@ function tick(dt, draw = true) {
     steer();
     if (match.time > 5) $('hint').hidden = true;
     // online the host's clock runs the match, so nobody's hit-stop slows the others
+    if (match.tutorial && g) tutTick(g);
     if (!match.online) { if (g) S.step(match, g); }
     else if (!room.host) follow(dt);
     syncMeshes();
@@ -1004,6 +1068,7 @@ function tick(dt, draw = true) {
     for (const e of match.online ? outbox.splice(0) : match.events.splice(0)) {
       if (e.type === 'ringout' || e.type === 'grab' || e.type === 'stop') e.f.lost = e.type;
       handle(e);
+      if (match.tutorial) tutSaw(e);
     }
     const bs = match.boss.state;
     $('alarm').hidden = bs !== 'warn';
@@ -1019,14 +1084,14 @@ function tick(dt, draw = true) {
     btn.classList.toggle('ready', p.gauge >= 100);
     if (match.online && !room.host && performance.now() - lastSnap > 2500) caption('相手の通信を待っています…', 0.3);
     if (match.time - match.raided > S.SUDDEN_DEATH && !match.sudden) { match.sudden = true; caption('<b>延長戦</b>お重が、傾きはじめた。'); A.taiko(); }
-    if (match.over && time > overAt) showResult();
+    if (match.over && time > overAt) { if (match.tutorial) tutDone(); else showResult(); }
   }
   pose(match.online && phase === 'fight' ? dt : g);
   // nothing to draw while a full screen picture or menu hides the room
   const hidden = (phase === 'title' && !choosing) || ['intro', 'gacha', 'dex', 'ladder'].some(id => !$(id).hidden);
   idle += dt;
-  if (draw && !hidden && (phase !== 'title' || idle >= 0.031)) {
-    const p = me(), span = phase === 'title' ? Math.min(0.1, idle) : dt;
+  if (draw && !hidden && idle >= (phase === 'title' ? 0.031 : 0.015)) {
+    const p = me(), span = Math.min(0.1, idle);
     idle = 0;
     world.update(span, time, { calm: phase === 'title',
       title: phase === 'title' || phase === 'online', still: phase === 'title' && choosing, hero: phase === 'title' && choosing ? p : null, reach: match.hashi.some(h => h.state !== 'idle') || match.boss.state === 'rampage' || match.boss.state === 'down', cine: match.boss.state === 'warn' || match.boss.state === 'roar' ? match.boss : null, plate: phase === 'result' && !match.won, focus, excited: excited > 0 || phase === 'title',
@@ -1046,7 +1111,7 @@ world.resize();
 toTitle();
 // what changed: once for each update
 const NEWS = '2026-12-30';
-try { if (localStorage.getItem('osechi-news') !== NEWS) $('news').hidden = false; } catch { /* private mode */ }
+try { if (localStorage.getItem('osechi-news') !== NEWS && !beginner()) $('news').hidden = false; } catch { /* private mode */ }
 $('news-ok').onclick = () => { $('news').hidden = true; try { localStorage.setItem('osechi-news', NEWS); } catch { /* this visit only */ } };
 // an invitation link lands on the join screen with the code filled in
 const invited = new URLSearchParams(location.search).get('room');

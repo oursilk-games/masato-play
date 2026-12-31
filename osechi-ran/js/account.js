@@ -20,8 +20,13 @@ const local = () => JSON.stringify(Object.fromEntries(KEYS.map(k => [k, get(k)])
 const apply = save => { const d = JSON.parse(save); for (const k of KEYS) if (d[k] != null) put(k, String(d[k])); };
 
 // both sides have progress: keep every dish, the larger purse, and the account's value for the rest
-export function merge(mine, theirs) {
+export function merge(mine, theirs, last) {
   const a = JSON.parse(mine), b = JSON.parse(theirs), out = { ...a, ...b };
+  // rank and streaks: what was played here since the last save wins, so an older save can't pull them down.
+  // At a fresh log-in there is no last save: the higher rating is kept.
+  const base = last ? JSON.parse(last) : null;
+  for (const k of ['osechi-rate', 'osechi-rate-online', 'osechi-streak', 'osechi-run', 'osechi-best']) if (base && a[k] != null && a[k] !== base[k]) out[k] = a[k];
+  if (!base) for (const k of ['osechi-rate', 'osechi-rate-online', 'osechi-best']) if (a[k] != null && b[k] != null) out[k] = String(Math.max(Number(a[k]) || 0, Number(b[k]) || 0));
   const list = v => { try { return JSON.parse(v) || []; } catch { return []; } };
   for (const k of ['osechi-owned', 'osechi-gold']) if (a[k] || b[k]) out[k] = JSON.stringify([...new Set([...list(a[k]), ...list(b[k])])]);
   for (const k of ['osechi-mon', 'osechi-ticket', 'osechi-invites']) if (a[k] != null && b[k] != null) out[k] = String(Math.max(Number(a[k]) || 0, Number(b[k]) || 0));
@@ -56,7 +61,7 @@ export function sync() {
     const cloud = (await D.get(at)).val();
     const mine = local();
     let next = mine;
-    if (cloud && cloud.at !== me.at) next = mine === me.snap ? cloud.save : merge(mine, cloud.save);
+    if (cloud && cloud.at !== me.at) next = mine === me.snap ? cloud.save : merge(mine, cloud.save, me.snap);
     const changed = next !== mine;
     if (changed) apply(next);
     const now = local();

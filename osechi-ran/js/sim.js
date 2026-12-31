@@ -765,7 +765,7 @@ export function step(m, dt) {
       if (f.life <= 0) { eliminate(m, f, 'vanish'); continue; }
     }
     f.gauge = Math.min(100, f.gauge + dt * 7);
-    if (!f.clone && !person(m, f) && !f.isPlayer && m.boss.state !== 'warn' && m.boss.state !== 'roar') steerCpu(m, f, dt);
+    if (!f.clone && !f.dummy && !person(m, f) && !f.isPlayer && m.boss.state !== 'warn' && m.boss.state !== 'roar') steerCpu(m, f, dt);
     f.flick -= dt; f.flickWait -= dt; if (f.frozen > 0) f.frozen -= dt;
     if (f.heat > 0 && m.time > f.coolAt) { setHeat(f, f.heat - 1); f.coolAt = m.time + HEAT_COOL; }
     let ax = -f.x * 0.75 - f.z * 0.4, az = -f.z * 0.75 + f.x * 0.4;  // bowl + swirl
@@ -805,14 +805,14 @@ export function step(m, dt) {
     f.x += f.vx * dt * fast; f.z += f.vz * dt * fast;
 
     const lim = HALF - radius(f);
-    const held = co || f.guard > 0 || (person(m, f) && clock < GRACE);  // these never leave the box
+    const held = co || f.guard > 0 || f.dummy === 'held' || (person(m, f) && clock < GRACE);  // these never leave the box
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) {
       if (!held) {
         if (f.y > RIM) continue;  // nothing up here to stop it
         if (Math.abs(f[p]) > HALF) { eliminate(m, f, 'ringout'); break; }  // came down outside
       }
       if (Math.abs(f[p]) <= lim || f[p] * f[v] <= 0) continue;
-      const limit = co ? 99 : (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (clock - SUDDEN_DEATH) * 0.025) : 1);
+      const limit = co || f.dummy === 'held' ? 99 : f.dummy === 'open' ? 3 : (f.guard > 0 ? 99 : f.dash > 0 ? 22 : f.y > 0.7 ? ESCAPE_SPEED * 0.72 : ESCAPE_SPEED) * (sudden ? Math.max(0.35, 0.75 - (clock - SUDDEN_DEATH) * 0.025) : 1);
       const hold = person(m, f) ? (clock < GRACE ? 99 : FOOTING) : 1;
       if (Math.abs(f[v]) > limit * hold) { eliminate(m, f, 'ringout'); break; }
       f[p] = Math.sign(f[p]) * lim; f[v] *= -0.92;
@@ -824,7 +824,7 @@ export function step(m, dt) {
     for (let j = i + 1; j < live.length; j++) collide(m, live[i], live[j]);
 
   for (const f of m.fighters) {
-    if (f.human || f.clone || !f.alive) continue;
+    if (f.human || f.dummy || f.clone || !f.alive) continue;
     if (f.gauge >= 100) {
       f.think -= dt;
       if (f.think <= 0) { useSpecial(m, f); f.think = 0.2 + m.rand() * LEVELS[m.level].wait; }

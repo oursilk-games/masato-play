@@ -1,11 +1,11 @@
-// Leaderboards, one for CPU matches and one for online matches. Joining is by choice, under a nickname.
+// Leaderboards, one for CPU matches and one for online matches. Anyone with a nickname is listed.
 // Needs the "ranking" rules in database.rules.json. Scores are reported by each device, so they are on trust.
 import { SDK, config, connect } from './account.js';
 import { points } from './rank.js';
 
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
-const joined = () => get('osechi-join') === '1' && !!get('osechi-name');
+const joined = () => !!get('osechi-name');
 
 let own = null;
 export async function identity() {
@@ -57,7 +57,7 @@ box.innerHTML = `<style>
   <div class="tabs"><button data-mode="cpu">CPU戦</button><button data-mode="online">ネット対戦</button></div>
   <p id="b-note"></p><ol></ol>
   <form id="b-join"><input maxlength="8" placeholder="ニックネーム"> <button type="submit" class="plain">参加する</button></form>
-  <p>ニックネームとレートが、みんなに見えます。本名は入れないでください。</p>
+  <p>ニックネームを決めた人は、自動で載ります。ニックネームとレートが、みんなに見えます。本名は入れないでください。</p>
   <button type="button" class="plain" id="b-close">もどる</button>
 </div>`;
 document.getElementById('stage').append(box);
@@ -85,7 +85,7 @@ form.onsubmit = async e => {
   e.preventDefault();
   const name = form.querySelector('input').value.trim().slice(0, 8);
   if (!name) return;
-  put('osechi-name', name); put('osechi-join', '1');
+  put('osechi-name', name);
   await publish(tab === 'cpu' ? 'online' : 'cpu');
   show(tab);
 };
