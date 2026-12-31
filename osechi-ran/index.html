@@ -149,6 +149,9 @@
   #menu :is(button, a) { width: 240px; box-sizing: border-box; padding: 12px 0; text-align: center; font-size: 18px; }
   #tut { position: absolute; z-index: 4; top: 15%; left: 50%; transform: translateX(-50%); width: min(92%, 380px); box-sizing: border-box; padding: 10px 12px; border: 2px solid #e2b866; border-radius: 10px; background: rgba(20,9,4,.88); text-align: center; font-size: 15px; line-height: 1.7; pointer-events: auto; }
   #tut[hidden], #count[hidden] { display: none; }
+  /* a calm battle screen: no momentum meter or how-to line, and the round's label fades once it starts */
+  #meters, #hint { display: none !important; }
+  #round { transition: opacity .6s; } #hud.quiet #round { opacity: 0; }
   #tut p { margin: 0 0 6px; } #tut b { font-size: 20px; color: #ffd166; } #tut button { font-size: 14px; padding: 4px 22px; }
   #tut .kb, .pc #tut .sp { display: none; } .pc #tut .kb { display: inline; }
   #choose :is(#gacha-open, #mypage-open) { width: 37%; margin: 0 2%; padding: 14px 0; font-size: 18px; }
@@ -495,6 +498,7 @@
         <li><b>金色</b>：同じ具で30連勝すると、その具が金になる</li>
         <li><b>くりきんとん</b>：新しい必殺技「小判の雨」</li>
         <li>「メニュー」に「チュートリアル」を追加</li>
+        <li>対戦中の表示をすっきりさせた</li>
         <li>ホームをすっきり。「あそぶ」の次に対戦の画面</li>
         <li>図鑑はマイページに移動。マイページを作り直した</li>
         <li>PCは画面いっぱいに。連勝で進んだ先の景色も一新</li>
