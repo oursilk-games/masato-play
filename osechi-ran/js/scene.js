@@ -57,9 +57,13 @@ const makie = () => canvasTex(1024, 128, (g, w, h) => {
   g.fillStyle = '#c99b4a'; g.fillRect(0, 4, w, 4);
 });
 
-const lacquer = (color, extra = {}) => new THREE.MeshPhysicalMaterial({
-  color, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.55, ...extra,
-});
+// on phones the second, glassy coat of shine is left off: it is a fifth of the drawing time
+const PHONE = matchMedia('(pointer: coarse)').matches;
+const lacquer = (color, extra = {}) => {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.55, ...extra });
+  if (PHONE) m.clearcoat = 0;
+  return m;
+};
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, envMapIntensity: 0.25, ...extra });
 
 function mesh(geo, material, x = 0, y = 0, z = 0, parent, shadow = true) {
@@ -963,7 +967,7 @@ function makeServer(people, taken) {
 
 export function createScene(canvas) {
   // phones start light: the food's shader is costly per pixel, so fewer pixels, lamps and effects
-  const phone = matchMedia('(pointer: coarse)').matches;
+  const phone = PHONE;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -1149,19 +1153,19 @@ export function createScene(canvas) {
 
   let dist = 28;
   const MATCH_ELEV = 0.98;
-  let level = phone ? 2 : 0, slowFrames = 0, frames = 0, last = 0;
+  let level = phone ? 3 : 0, slowFrames = 0, frames = 0, last = 0;
   bloom.enabled = level < 1; renderer.shadowMap.enabled = key.castShadow = level < 2;
   // every second or so, drop quality if many frames came in late
   function watchSpeed() {
     const now = performance.now(), gap = now - last; last = now;
-    if (gap > 250 || level >= (phone ? 3 : 2)) return;
+    if (gap > 250 || level >= (phone ? 4 : 2)) return;
     frames++; if (gap > 22) slowFrames++;
     if (frames < 60) return;
     if (slowFrames > 20) { level++; bloom.enabled = false; renderer.shadowMap.enabled = key.castShadow = level < 2; resize(); }
     frames = slowFrames = 0;
   }
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, [1.2, 1, 0.85, 0.7][level]);
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio, [1.2, 1, 0.85, 0.75, 0.65][level]);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     composer.setPixelRatio(dpr); composer.setSize(w, h);
     camera.aspect = w / h; camera.fov = 45; camera.updateProjectionMatrix();
@@ -1271,7 +1275,7 @@ export function createScene(canvas) {
     }
     sgeo.attributes.position.needsUpdate = sgeo.attributes.color.needsUpdate = true;
     if (view.calm) last = performance.now(); else watchSpeed();  // menus are drawn at half rate on purpose
-    composer.render();
+    if (phone) renderer.render(scene, camera); else composer.render();  // phones skip the extra full-screen passes
   }
 
   const ray = new THREE.Raycaster(), ground = new THREE.Plane(V(0, 1, 0), -0.3);
@@ -1312,5 +1316,5 @@ export function createScene(canvas) {
   // which way the camera faces, so the stick can follow the screen
   const heading = () => Math.atan2(camera.position.x - look.x, camera.position.z - look.z);
 
-  return { scenery, heading, nameTag, props, quake: () => { jolted = 0; }, mochi, fx, setShots, setCoins, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
+  return { slow: () => phone && level >= 4, scenery, heading, nameTag, props, quake: () => { jolted = 0; }, mochi, fx, setShots, setCoins, scene, resize, update, burst, pick, serve, boss: iseebi.show, plate, dangers, arrow, shake: s => { shake = Math.max(shake, s); } };
 }

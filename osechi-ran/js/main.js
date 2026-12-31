@@ -1054,6 +1054,7 @@ function tick(dt, draw = true) {
   }
   if (phase === 'fight') {
     steer();
+    if (match.time > 5) $('hint').hidden = true;
     $('hud').classList.toggle('quiet', !match.tutorial && match.time > 3);
     // online the host's clock runs the match, so nobody's hit-stop slows the others
     if (match.tutorial && g) tutTick(g);
@@ -1088,7 +1089,7 @@ function tick(dt, draw = true) {
   // nothing to draw while a full screen picture or menu hides the room
   const hidden = (phase === 'title' && !choosing) || ['intro', 'gacha', 'dex', 'ladder'].some(id => !$(id).hidden);
   idle += dt;
-  if (draw && !hidden && idle >= (phase === 'title' ? 0.031 : 0.015)) {
+  if (draw && !hidden && idle >= (phase === 'title' || world.slow() ? 0.031 : 0.015)) {  // a phone that can't keep up gets a steady half rate
     const p = me(), span = Math.min(0.1, idle);
     idle = 0;
     world.update(span, time, { calm: phase === 'title',
