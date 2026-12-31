@@ -111,16 +111,15 @@
   #flash { position: absolute; inset: 0; background: #fff3d6; opacity: 0; pointer-events: none; }
   #flash.go { animation: flash .45s ease-out; }
   @keyframes flash { from { opacity: .35; } to { opacity: 0; } }
-  #cutin { position: absolute; left: -10%; right: -10%; top: 23%; padding: 6px 0 10px; text-align: center; opacity: 0; transform: rotate(-6deg); background: linear-gradient(90deg, transparent, rgba(8,2,0,.9) 18%, rgba(8,2,0,.9) 82%, transparent); border-block: 3px solid var(--c); box-shadow: 0 0 24px var(--c); }
-  #cutin small { display: block; font-size: 14px; letter-spacing: .2em; }
-  #cutin b { display: block; font-size: clamp(30px, 6.4vh, 50px); font-weight: 800; color: var(--c); text-shadow: 0 0 18px var(--c), 0 3px 0 #000; white-space: nowrap; }
+  /* the special's name: no box, up under the counter, so the fight stays visible from either view */
+  #cutin { position: absolute; left: 0; right: 0; top: 19%; text-align: center; opacity: 0; pointer-events: none; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 2px 6px #000; }
+  #cutin small { display: block; font-size: 11px; letter-spacing: .15em; }
+  #cutin b { display: block; font-size: clamp(20px, 3.6vh, 28px) !important; font-weight: 800; color: var(--c); white-space: nowrap; }
   #cutin.go { animation: cut .9s cubic-bezier(.1,.9,.3,1) both; }
   #cutin.mine.go { animation-duration: 1.3s; }
   @keyframes cut { 0% { opacity: 0; translate: 100% 0; } 16% { opacity: 1; translate: 0 0; } 80% { opacity: 1; translate: -3% 0; } 100% { opacity: 0; translate: -100% 0; } }
-  /* seen from above, the box must stay clear: names and shouts go up over the counter */
-  #stage.topview #cutin { top: 11%; transform: none; padding: 1px 0 3px; }
-  #stage.topview #cutin small { font-size: 11px; } #stage.topview #cutin b { font-size: clamp(20px, 3.6vh, 28px) !important; }
-  #stage.topview #pop { top: 19%; font-size: 26px; }
+  /* seen from above, shouts go up over the counter too */
+  #stage.topview #pop { top: 26%; font-size: 26px; }
   button.plain { border: 1px solid #8a6a44; background: rgba(20,8,3,.7); padding: 8px 22px; font-size: 16px; margin-top: 8px; }
   #online { display: flex; align-items: center; justify-content: center; background: rgba(10,4,2,.82); pointer-events: auto; }
   .panel { width: 84%; text-align: center; }
