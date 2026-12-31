@@ -130,6 +130,7 @@
   .join button { width: 34%; margin: 0; }
   #online .panel { max-height: 96%; overflow-y: auto; }
   .nick { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; margin: 4px 0 8px; }
+  .nick-note { display: block; font-size: 11px; opacity: .75; margin: 2px 0 4px; }
   #o-nick { width: 9em; font: inherit; font-size: 17px; text-align: center; background: #f4e8cf; color: #241008; border: 0; padding: 4px; -webkit-user-select: text; user-select: text; }
   #o-slots { display: flex; justify-content: center; gap: 8px; margin: 6px 0; } #o-slots span { flex: 1; padding: 6px 0; border: 2px dashed rgba(226,184,102,.7); font-weight: 800; color: #ffd166; }
   #o-foods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; } #o-foods button { padding: 7px 0; font-size: 14px; font-weight: 800; border: 2px solid; border-radius: 6px; background: rgba(20,8,3,.8); }
@@ -139,8 +140,17 @@
   #title:not(.choosing):not([hidden]) ~ #viewbtn { display: none; }
   /* home first: play, gacha, my page. The ratings, the dish and the fight buttons come next. */
   #title:not(.ready) :is(#best, #picker, #skill, #start, #online-open, #to-home) { display: none; }
-  #title.ready #choose :is(#go, #gacha-open, #mypage-open, #purse, .invite, .ad-slot, #tests, #to-top) { display: none; }
+  #title.ready #choose :is(#go, #menu-open, #gacha-open, #mypage-open, #purse, .invite, .ad-slot, #tests, #to-top) { display: none; }
   #go { display: block; width: 76%; margin: 0 auto 14px; font-size: 34px; padding: 16px 0; }
+  #menu-open { display: block; margin: 8px auto 4px; padding: 5px 30px; font-size: 14px; }
+  #menu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(10,4,2,.94); pointer-events: auto; z-index: 15; }
+  #menu[hidden] { display: none; }
+  #menu a { color: inherit; text-decoration: none; border: 1px solid rgba(226,184,102,.6); }
+  #menu :is(button, a) { width: 240px; box-sizing: border-box; padding: 12px 0; text-align: center; font-size: 18px; }
+  #tut { position: absolute; z-index: 4; top: 15%; left: 50%; transform: translateX(-50%); width: min(92%, 380px); box-sizing: border-box; padding: 10px 12px; border: 2px solid #e2b866; border-radius: 10px; background: rgba(20,9,4,.88); text-align: center; font-size: 15px; line-height: 1.7; pointer-events: auto; }
+  #tut[hidden], #count[hidden] { display: none; }
+  #tut p { margin: 0 0 6px; } #tut b { font-size: 20px; color: #ffd166; } #tut button { font-size: 14px; padding: 4px 22px; }
+  #tut .kb, .pc #tut .sp { display: none; } .pc #tut .kb { display: inline; }
   #choose :is(#gacha-open, #mypage-open) { width: 37%; margin: 0 2%; padding: 14px 0; font-size: 18px; }
   #title.ready #start { display: block; width: 80%; margin: 6px auto; }
   #title.ready #online-open { display: block; width: 80%; margin: 10px auto 0; padding: 12px 0; font-size: 20px; }
@@ -219,7 +229,7 @@
   #best u { display: block; margin: 0; letter-spacing: .05em; }
   /* two ratings on the card: CPU in orange beside the rank, online in blue on its own row */
   #best u { font-size: 11px; } #best .step strong { font-size: 16px; } #best b { font-size: 19px; }
-  #best .online-pt { grid-column: 1 / -1; white-space: nowrap; border-top: 1px solid rgba(244,232,207,.2); margin-top: 3px; } #best .more { grid-area: auto; grid-column: 1 / -1; }
+  #best .more { grid-area: auto; grid-column: 1 / -1; }
   @media (max-height: 700px) {
     #choose { bottom: 1%; padding-top: 10px; }
     #picker { margin: 0; } #name { font-size: 24px; line-height: 1.2; } #prev, #next { padding-top: 0; padding-bottom: 0; }
@@ -343,6 +353,7 @@
       <button class="plain" id="online-open">ネット対戦</button>
       <button class="plain" id="gacha-open">ガチャ</button>
       <button class="plain" id="dex-open">図鑑</button>
+      <button class="plain" id="menu-open">メニュー</button>
       <div id="purse"></div>
       <button class="invite"></button>
       <div class="ad-slot" data-ad="title">広告（320×50・仮の枠）</div>
@@ -363,10 +374,17 @@
     <div id="countdown" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" pathLength="100"/></svg><b></b></div>
     <div id="caption"></div>
     <div id="hint"></div>
+    <div id="tut" hidden><p id="tut-text"></p><button class="plain" id="tut-end">とばす</button></div>
     <div id="pad">
       <button id="special"><i></i><span></span><span class="key">［Space］</span></button>
       <div id="stick" aria-label="移動スティック"><b></b></div>
     </div>
+  </div>
+
+  <div id="menu" class="layer" hidden>
+    <button class="plain" id="tutorial-open">チュートリアル</button>
+    <a class="plain" href="howto.html">遊び方</a>
+    <button class="plain" id="menu-close">もどる</button>
   </div>
 
   <div id="intro" class="layer" hidden>
@@ -405,7 +423,9 @@
     <div class="panel">
       <h2 id="o-title">ネット対戦</h2>
       <label class="nick">ニックネーム<input id="o-nick" maxlength="8" placeholder="なしでもOK" autocomplete="off"></label>
+      <small class="nick-note">ニックネームを入れると、ランキングに載ります（本名はNG）</small>
       <div id="o-menu">
+        <p class="online-pt" id="o-rate"></p>
         <button class="red" id="o-random">だれかと対戦</button>
         <p class="who">友達と遊ぶ</p>
         <button class="plain" id="o-create">部屋を作る（合言葉を出す）</button>
@@ -474,6 +494,7 @@
         <li><b>いせえび</b>：体力が半分に。当てると吹っ飛ぶ</li>
         <li><b>金色</b>：同じ具で30連勝すると、その具が金になる</li>
         <li><b>くりきんとん</b>：新しい必殺技「小判の雨」</li>
+        <li>「メニュー」に「チュートリアル」を追加</li>
         <li>ホームをすっきり。「あそぶ」の次に対戦の画面</li>
         <li>図鑑はマイページに移動。マイページを作り直した</li>
         <li>PCは画面いっぱいに。連勝で進んだ先の景色も一新</li>
