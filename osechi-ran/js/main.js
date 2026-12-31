@@ -90,6 +90,7 @@ function trimSpare() {
 }
 function newMatch(made) {
   falling.length = 0;
+  $('hud').classList.remove('quiet');
   for (const t of nameTags.splice(0)) { t.removeFromParent(); dispose(t); }
   meshes.forEach(m => { world.scene.remove(m); m.userData.toppled = false; m.userData.grabbed = false; const list = spare[m.userData.key] || []; delete spare[m.userData.key]; list.push(m); spare[m.userData.key] = list; }); meshes = [];
   // the view behind the box follows your winning run (?wins=50 previews it on this computer)
@@ -218,7 +219,7 @@ function handle(e) {
     world.burst(e.x, 0.5, e.z, Math.min(50, 6 + e.power * 4), 2 + e.power * 0.5, big ? '#fff2b0' : '#ff9a3c');
     A.clash(e.power);
     if (e.a.isPlayer || e.b.isPlayer || big) world.shake(Math.min(0.8, 0.12 + e.power * 0.05));
-    if (big && popT <= 0) { tally.big++; freeze = 0.08; excited = 0.8; pop(e.power > 9 ? '超激突' : '大激突'); }
+    if (big && popT <= 0) { tally.big++; freeze = 0.08; excited = 0.8; popT = 0.9; }
   } else if (e.type === 'special') {
     const k = S.KINDS[e.f.kind], mine = e.f.isPlayer;
     A.special();
@@ -226,11 +227,10 @@ function handle(e) {
     world.burst(e.x, 0.6, e.z, mine ? 90 : 40, 9, k.color);
     world.fx('pillar', e.x, e.z, k.color, mine ? 1.4 : 0.9);
     world.fx('ring', e.x, e.z, k.color, mine ? 1.8 : 1.2);
-    world.fx('ring', e.x, e.z, '#ffffff', mine ? 1.1 : 0.7);
     world.shake(mine ? 0.9 : 0.4); excited = 1.5;
     if (mine) { freeze = 0.3; slow = 0.55; focus = { x: e.x, z: e.z }; flash(); A.taiko(1); }
   } else if (e.type === 'slam') {
-    A.boom(); A.taiko(1); freeze = 0.16; world.shake(1.4); excited = 1.4; pop('ドーン！');
+    A.boom(); A.taiko(1); freeze = 0.16; world.shake(1.4); excited = 1.4;
     world.burst(e.x, 0.2, e.z, 110, 12, '#ffd21f');
     world.fx('ball', e.x, e.z, '#ffc400', 1.8);
     world.fx('ring', e.x, e.z, '#ffe45c', 2.4); world.fx('ring', e.x, e.z, '#ffffff', 1.4);
@@ -239,20 +239,19 @@ function handle(e) {
     world.fx('ball', e.x, e.z, '#ff7a1c', 1.3);
     world.fx('ring', e.x, e.z, '#ffd166', 1.4);
     world.shake(0.8); A.boom(); freeze = 0.07; excited = 1;
-    if (popT <= 0) pop('爆発！');
   } else if (e.type === 'strike') {
     A.whoosh(); world.fx('ring', e.x, e.z, '#ff3b2f', 0.9); world.burst(e.x, 0.4, e.z, 40, 6, '#ff6a3a');
   } else if (e.type === 'wave') {
     A.boom(); world.fx('ball', e.x, e.z, '#3fe0a0', 2); world.fx('ring', e.x, e.z, '#b8ffe0', 2.2);
     world.burst(e.x, 0.5, e.z, 180, 11, '#7dffc4'); world.shake(0.9); freeze = 0.1;
   } else if (e.type === 'pip') {
-    A.boom(); freeze = 0.06; world.shake(0.7); pop('命中！');
+    A.boom(); freeze = 0.06; world.shake(0.7);
     world.burst(e.x, 0.5, e.z, 60, 8, '#ffe95a');
     world.fx('ball', e.x, e.z, '#ffd21f', 0.9); world.fx('ring', e.x, e.z, '#fff27a', 1.1);
   } else if (e.type === 'coin') {
     A.clash(7); world.shake(0.35); world.fx('ring', e.x, e.z, '#ffd23a', 0.9); world.burst(e.x, 0.4, e.z, 30, 7, '#ffe27a');
   } else if (e.type === 'bolt') {
-    A.boom(); freeze = 0.08; world.shake(1); pop('落雷！'); flash();
+    A.boom(); freeze = 0.08; world.shake(1); flash();
     world.fx('pillar', e.x, e.z, '#bfefff', 2); world.fx('pillar', e.x, e.z, '#ffffff', 0.7);
     world.fx('ring', e.x, e.z, '#6fd8ff', 1.3); world.burst(e.x, 0.3, e.z, 70, 9, '#9fe6ff');
   } else if (e.type === 'blink') {
@@ -282,7 +281,7 @@ function handle(e) {
     A.boom(); freeze = 0.1; world.shake(1.4);
     world.fx('ring', e.x, e.z, '#ff3b1f', 3); world.burst(e.x, 0.3, e.z, 80, 10, '#ffb347');
   } else if (e.type === 'boss-hit') {
-    A.clash(9); freeze = 0.05; world.shake(0.8); pop('ドン！');
+    A.clash(9); freeze = 0.05; world.shake(0.8);
     world.fx('ring', e.x, e.z, '#ff8a3a', 1.2); world.burst(e.x, 0.6, e.z, 40, 8, '#ffd9a0');
   } else if (e.type === 'boss-rage') {
     A.siren(); A.boom(); freeze = 0.12; world.shake(1.6); flash(); pop('本気！');
@@ -295,10 +294,9 @@ function handle(e) {
     if (e.f === me()) { pop('会心！'); flash(); }
   } else if (e.type === 'smash') {
     A.boom(); A.taiko(1); freeze = 0.12; world.shake(1.4); world.fx('pillar', e.x, e.z, '#ff7a1a', 1.4); world.fx('ring', e.x, e.z, '#ff3b1f', 2); world.burst(e.x, 0.5, e.z, 120, 12, '#ff6a2a');
-    if (e.f === me()) pop('炎の一撃！');
   } else if (e.type === 'fever') {
     world.fx('ring', e.x, e.z, '#ff7a1a', 1.4);
-    if (e.f === me()) { A.special(); pop('勢い最高潮！'); }
+    if (e.f === me()) { A.special(); }
   } else if (e.type === 'mochi-drop') {
     A.hop(); caption('<b>金のお餅！</b>取った者勝ち', 1.3);
   } else if (e.type === 'mochi-get') {
@@ -307,14 +305,14 @@ function handle(e) {
   } else if (e.type === 'freeze') {
     A.whoosh(); world.fx('ring', e.x, e.z, '#bfeaff', 1.3); world.burst(e.x, 0.5, e.z, 50, 4, '#dff6ff');
   } else if (e.type === 'hook') {
-    A.whoosh(); A.taiko(0.8); world.fx('ring', e.x, e.z, '#9ab8ff', 1.2); pop('一本釣り！');
+    A.whoosh(); A.taiko(0.8); world.fx('ring', e.x, e.z, '#9ab8ff', 1.2);
     for (let i = 0; i <= 8; i++) world.burst(e.x + (e.tx - e.x) * i / 8, 0.6, e.z + (e.tz - e.z) * i / 8, 8, 1.5, '#cfe0ff');
   } else if (e.type === 'quake') {
-    A.boom(); A.taiko(1); world.quake(); world.shake(1.5); freeze = 0.1; excited = 1.6; flash(); pop('ドンッ！');
+    A.boom(); A.taiko(1); world.quake(); world.shake(1.5); freeze = 0.1; excited = 1.6; flash();
   } else if (e.type === 'shrink') {
     A.whoosh(); world.fx('ring', e.x, e.z, '#d8a0ff', 1.1); world.burst(e.x, 0.5, e.z, 40, 4, '#e6c2ff');
   } else if (e.type === 'countered') {
-    A.boom(); A.taiko(1); freeze = 0.15; world.shake(1.2); pop('倍返し！'); world.fx('ring', e.x, e.z, '#ffe027', 2); world.burst(e.x, 0.6, e.z, 90, 11, '#fff07a');
+    A.boom(); A.taiko(1); freeze = 0.15; world.shake(1.2); world.fx('ring', e.x, e.z, '#ffe027', 2); world.burst(e.x, 0.6, e.z, 90, 11, '#fff07a');
   } else if (e.type === 'summon') {
     A.warn(); caption('<b>お箸召喚</b>狙われたら、逃げろ', 1.3);
   } else if (e.type === 'revive') {
@@ -1056,7 +1054,7 @@ function tick(dt, draw = true) {
   }
   if (phase === 'fight') {
     steer();
-    if (match.time > 5) $('hint').hidden = true;
+    $('hud').classList.toggle('quiet', !match.tutorial && match.time > 3);
     // online the host's clock runs the match, so nobody's hit-stop slows the others
     if (match.tutorial && g) tutTick(g);
     if (!match.online) { if (g) S.step(match, g); }

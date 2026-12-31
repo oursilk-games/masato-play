@@ -1087,6 +1087,7 @@ export function createScene(canvas) {
   sparks.frustumCulled = false; scene.add(sparks);
   let si = 0;
   const burst = (x, y, z, count, speed, color) => {
+    count = Math.ceil(count / 2);  // fewer sparks, so the dishes can be seen
     for (let k = 0; k < count; k++) {
       const i = si++ % N, s = sv[i], a = Math.random() * Math.PI * 2, v = speed * (0.3 + Math.random());
       s.v.set(Math.cos(a) * v, Math.random() * speed, Math.sin(a) * v); s.life = 0.3 + Math.random() * 0.45; s.c.set(color);
@@ -1104,7 +1105,7 @@ export function createScene(canvas) {
     o.geometry = geo; o.material.color.set(color); o.scale.set(0.01, 0.01, 0.01);
     o.position.set(x, y, z);
     o.rotation.x = flat ? -Math.PI / 2 : 0;
-    scene.add(o); effects.push({ o, t: 0, life, grow, peak: geo === pillarGeo ? 0.22 : geo === ballGeo ? 0.6 : 0.55 });
+    scene.add(o); effects.push({ o, t: 0, life, grow, peak: geo === pillarGeo ? 0.14 : geo === ballGeo ? 0.35 : 0.3 });
   };
   const fx = (kind, x, z, color, size = 1) => {
     if (kind === 'ring') addFx(ringGeo, color, x, 0.12, z, 0.55, t => [size * (0.3 + t * 2.6), size * (0.3 + t * 2.6), 1], true);
